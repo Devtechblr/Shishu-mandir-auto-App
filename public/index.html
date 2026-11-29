@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f9d58" />
+  <title>Shishu Mandir Autos</title>
+  <link rel="icon" type="image/png" href="images/logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true"><symbol id="evAutoArt" viewBox="0 0 320 200">
+    <!-- ground shadow -->
+    <ellipse cx="165" cy="184" rx="140" ry="7" fill="rgba(0,0,0,0.14)" />
+    <!-- rear blue panel -->
+    <rect x="280" y="48" width="16" height="72" rx="3" fill="#1e88e5" />
+    <!-- roof posts -->
+    <rect x="128" y="48" width="4" height="66" fill="#90a4ae" />
+    <rect x="206" y="48" width="4" height="64" fill="#90a4ae" />
+    <!-- blue passenger seat -->
+    <rect x="216" y="66" width="12" height="46" rx="4" fill="#1565c0" />
+    <rect x="216" y="98" width="62" height="14" rx="5" fill="#1976d2" />
+    <!-- driver seat -->
+    <rect x="140" y="94" width="40" height="12" rx="4" fill="#eceff1" />
+    <rect x="170" y="74" width="10" height="32" rx="4" fill="#eceff1" />
+    <!-- front windshield frame (blue) + glass -->
+    <path d="M62 48 L92 48 L84 110 L44 110 Z" fill="#1e88e5" />
+    <path d="M68 54 L86 54 L80 102 L54 102 Z" fill="#dff1ff" opacity="0.95" />
+    <!-- side mirror -->
+    <path d="M64 70 L50 64" stroke="#37474f" stroke-width="2.5" stroke-linecap="round" />
+    <rect x="42" y="58" width="10" height="8" rx="2" fill="#37474f" />
+    <!-- handle bar -->
+    <path d="M90 96 L116 92" stroke="#37474f" stroke-width="4" stroke-linecap="round" />
+    <!-- roof canopy (blue) -->
+    <path d="M58 46 Q60 20 92 18 L284 18 Q298 20 298 34 L298 46 Z" fill="#1e88e5" />
+    <rect x="56" y="44" width="244" height="7" rx="3" fill="#1565c0" />
+    <!-- white roof trim -->
+    <path d="M70 22 L290 22" stroke="#ffffff" stroke-width="2" stroke-dasharray="6 4" opacity="0.8" />
+    <!-- front nose (white) -->
+    <path d="M46 110 L104 110 L104 162 L34 162 Q24 162 26 150 L32 126 Q36 110 46 110 Z" fill="#ffffff" stroke="#cfd8dc" stroke-width="1.5" />
+    <!-- headlight -->
+    <circle cx="40" cy="130" r="9" fill="#1e88e5" />
+    <circle cx="40" cy="130" r="5" fill="#fff7c2" />
+    <!-- indicator -->
+    <rect x="30" y="146" width="10" height="4" rx="2" fill="#ffb300" />
+    <!-- main body (white) -->
+    <path d="M104 114 L292 114 Q302 114 302 124 L302 152 Q302 162 292 162 L104 162 Z" fill="#ffffff" stroke="#cfd8dc" stroke-width="1.5" />
+    <!-- floor / footrest -->
+    <rect x="104" y="114" width="40" height="8" fill="#455a64" />
+    <!-- blue lower trim -->
+    <rect x="34" y="156" width="268" height="5" fill="#1e88e5" />
+    <!-- green EV badge -->
+    <circle cx="172" cy="136" r="11" fill="#12b76a" />
+    <path d="M174 127 L166 138 L172 138 L169 146 L178 134 L172 134 Z" fill="#ffffff" />
+    <!-- rear tail light -->
+    <rect x="296" y="126" width="5" height="12" rx="2" fill="#e53935" />
+    <!-- wheels -->
+    <g class="wheel" style="transform-origin:68px 164px">
+      <circle cx="68" cy="164" r="20" fill="#263238" />
+      <circle cx="68" cy="164" r="9" fill="#cfd8dc" />
+      <path d="M68 155 V173 M59 164 H77" stroke="#78909c" stroke-width="2.5" />
+    </g>
+    <g class="wheel" style="transform-origin:256px 164px">
+      <circle cx="256" cy="164" r="21" fill="#263238" />
+      <circle cx="256" cy="164" r="9" fill="#cfd8dc" />
+      <path d="M256 155 V173 M247 164 H265" stroke="#78909c" stroke-width="2.5" />
+    </g>
+    <!-- "EV AUTO" on roof -->
+    <text x="182" y="40" text-anchor="middle" font-family="Poppins, Segoe UI, sans-serif"
+          font-size="18" font-weight="800" fill="#ffffff" letter-spacing="3">EV AUTO</text>
+</symbol></svg>
+
+  <main class="app">
+    <!-- ================= LOGIN / REGISTER ================= -->
+    <div id="authScreen" class="screen">
+      <header class="hero">
+        <div class="hero-bg"></div>
+        <div class="logo-box"><img src="images/logo.png" alt="Shishu Mandir logo" /></div>
+        <h1 class="brand">Shishu Mandir</h1>
+        <p class="tagline">Driver App &middot; Ride Green</p>
+        <svg class="ev-auto" viewBox="0 0 320 200" aria-label="EV Auto rickshaw"><use href="#evAutoArt" /></svg>
+      </header>
+
+      <section class="card">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="login" role="tab">Login</button>
+          <button class="tab" data-tab="register" role="tab">Register</button>
+          <span class="tab-indicator"></span>
+        </div>
+
+        <form id="loginForm" class="form active" novalidate>
+          <label class="field">
+            <span class="label">Phone Number</span>
+            <div class="input-wrap">
+              <span class="prefix">+91</span>
+              <input type="tel" name="phone" inputmode="numeric" maxlength="10" placeholder="Enter 10-digit number" required />
+            </div>
+          </label>
+          <label class="field">
+            <span class="label">Password</span>
+            <div class="input-wrap">
+              <input type="password" name="password" placeholder="Enter password" required />
+              <button type="button" class="toggle-pw" aria-label="Show password">Show</button>
+            </div>
+          </label>
+          <a href="#" class="link forgot" id="forgotLink">Forgot password?</a>
+          <p class="msg" aria-live="polite"></p>
+          <button type="submit" class="btn">Login</button>
+          <p class="switch">New driver? <a href="#" data-goto="register" class="link">Register here</a></p>
+        </form>
+
+        <form id="registerForm" class="form" novalidate>
+          <label class="field">
+            <span class="label">Phone Number</span>
+            <div class="input-wrap">
+              <span class="prefix">+91</span>
+              <input type="tel" name="phone" inputmode="numeric" maxlength="10" placeholder="Number given to Shishu Mandir" required />
+            </div>
+          </label>
+          <p class="lookup" id="lookupStatus">Enter your phone number to find your details</p>
+
+          <div class="reg-details" id="regDetails" hidden>
+            <label class="field">
+              <span class="label">Full Name</span>
+              <div class="input-wrap"><input type="text" name="name" placeholder="Enter your name" required /></div>
+            </label>
+            <label class="field">
+              <span class="label">Auto Number <small>(from Shishu Mandir records)</small></span>
+              <div class="input-wrap locked"><input type="text" name="autoNumber" readonly tabindex="-1" /><span class="suffix">🔒</span></div>
+            </label>
+            <label class="field">
+              <span class="label">Password</span>
+              <div class="input-wrap">
+                <input type="password" name="password" placeholder="Min 6 characters" required />
+                <button type="button" class="toggle-pw" aria-label="Show password">Show</button>
+              </div>
+            </label>
+            <label class="field">
+              <span class="label">Confirm Password</span>
+              <div class="input-wrap"><input type="password" name="confirm" placeholder="Re-enter password" required /></div>
+            </label>
+          </div>
+          <p class="msg" aria-live="polite"></p>
+          <button type="submit" class="btn">Create Account</button>
+          <p class="switch">Already registered? <a href="#" data-goto="login" class="link">Login</a></p>
+        </form>
+      </section>
+      <footer class="credit">
+        <p class="credit-copy">&copy; 2026 Shishu Mandir. All rights reserved.</p>
+        <p class="credit-dev">Developed &amp; Maintained by <span class="dcs">DCS</span></p>
+      </footer>
+    </div>
+
+    <!-- ================= MAIN APP ================= -->
+    <div id="mainScreen" class="screen">
+      <header class="top-bar">
+        <div class="logo-box small"><img src="images/logo.png" alt="" /></div>
+        <div class="top-text">
+          <p class="hello" id="topHello">Hello</p>
+          <h2 class="top-title" id="topTitle">Shishu Mandir</h2>
+        </div>
+        <button class="avatar" id="avatarBtn" aria-label="Profile">?</button>
+      </header>
+
+      <!-- ---------- HOME ---------- -->
+      <section class="page active" id="page-home">
+        <div class="box earn-box">
+        <div class="section-head first">
+          <h4 class="section-title">My Earnings</h4>
+          <input type="month" class="month-pick" id="homeMonth" aria-label="Choose month" />
+        </div>
+        <section class="stats">
+          <div class="stat"><p class="stat-num" id="mEarn">₹0</p><p class="stat-label">Earned</p></div>
+          <div class="stat"><p class="stat-num" id="mKm">0</p><p class="stat-label">Kilometers</p></div>
+          <div class="stat"><p class="stat-num" id="mDays">0</p><p class="stat-label">Days worked</p></div>
+        </section>
+
+        <div class="overall">
+          <div>
+            <p class="overall-label">Overall earned (all time)</p>
+            <p class="overall-num" id="allEarn">₹0</p>
+          </div>
+          <div class="overall-side">
+            <p><b id="allKm">0</b> km</p>
+            <p><b id="allDays">0</b> days</p>
+          </div>
+        </div>
+        </div>
+
+        <div class="box entry-box">
+          <div class="box-head">
+            <h3>Daily Entry</h3>
+            <span class="pill" id="todayPill">Today</span>
+          </div>
+
+          <div class="done" id="todayDone" hidden>
+            <div class="done-icon">✓</div>
+            <div>
+              <p class="done-title">Today's entry submitted</p>
+              <p class="done-sub" id="todayDoneText"></p>
+            </div>
+          </div>
+
+          <form id="entryForm" novalidate>
+            <label class="field">
+              <span class="label">Date</span>
+              <div class="input-wrap"><input type="date" name="date" required /></div>
+            </label>
+            <div class="two">
+              <label class="field">
+                <span class="label">Kilometers run</span>
+                <div class="input-wrap">
+                  <input type="number" name="km" inputmode="decimal" min="0" step="0.1" placeholder="0" required />
+                  <span class="suffix">km</span>
+                </div>
+              </label>
+              <label class="field">
+                <span class="label">Earned today</span>
+                <div class="input-wrap">
+                  <span class="prefix">₹</span>
+                  <input type="number" name="earnings" inputmode="decimal" min="0" step="1" placeholder="0" required />
+                </div>
+              </label>
+            </div>
+
+            <span class="label">Photo of km meter</span>
+            <label class="photo-pick" id="photoPick">
+              <input type="file" name="photo" accept="image/*" capture="environment" hidden />
+              <img id="photoPreview" alt="" hidden />
+              <span class="photo-empty" id="photoEmpty">
+                <svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                Tap to take photo
+              </span>
+            </label>
+
+            <p class="msg" aria-live="polite"></p>
+            <button type="submit" class="btn" id="entrySubmit">Submit Entry</button>
+          </form>
+        </div>
+
+        <div class="section-head">
+          <h4 class="section-title">Recent entries</h4>
+          <a href="#" class="link" data-page="history">See all</a>
+        </div>
+        <div class="list" id="recentList"></div>
+      </section>
+
+      <!-- ---------- HISTORY ---------- -->
+      <section class="page" id="page-history">
+        <div class="filter-row">
+          <input type="month" class="month-pick wide" id="historyMonth" aria-label="Choose month" />
+          <button class="chip-btn" id="historyAll">All time</button>
+        </div>
+        <div class="box summary-line" id="historySummary"></div>
+        <div class="list" id="historyList"></div>
+      </section>
+
+      <!-- ---------- PROFILE ---------- -->
+      <section class="page" id="page-profile">
+        <div class="box profile-card">
+          <div class="big-avatar" id="pAvatar">?</div>
+          <h3 id="pName"></h3>
+          <p class="muted" id="pPhone"></p>
+          <p class="auto-no" id="pAuto"></p>
+          <div class="profile-stats">
+            <div><b id="pEarn">₹0</b><span>Total earned</span></div>
+            <div><b id="pKm">0</b><span>Total km</span></div>
+            <div><b id="pDays">0</b><span>Days</span></div>
+          </div>
+          <p class="muted small" id="pSince"></p>
+        </div>
+
+        <div class="box menu">
+          <button class="menu-item" data-open="editDialog"><span>✏️</span>Edit profile</button>
+          <button class="menu-item" data-open="passwordDialog"><span>🔒</span>Change password</button>
+          <button class="menu-item" data-open="privacyDialog"><span>🛡️</span>Privacy policy</button>
+          <button class="menu-item" data-open="helpDialog"><span>💬</span>Help &amp; support</button>
+          <button class="menu-item" data-open="aboutDialog"><span>ℹ️</span>About the app</button>
+          <button class="menu-item danger" id="logoutBtn"><span>↩</span>Logout</button>
+        </div>
+        <footer class="credit">
+          <p class="credit-copy">&copy; 2026 Shishu Mandir. All rights reserved.</p>
+          <p class="credit-dev">Developed &amp; Maintained by <span class="dcs">DCS</span></p>
+        </footer>
+      </section>
+
+      <nav class="bottom-nav">
+        <button class="nav-item active" data-page="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z" /></svg>Home</button>
+        <button class="nav-item" data-page="history"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 9h8M8 13h8M8 17h5" /></svg>History</button>
+        <button class="nav-item" data-page="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" /></svg>Profile</button>
+      </nav>
+    </div>
+
+    <!-- ================= DIALOGS ================= -->
+    <dialog id="photoDialog" class="sheet photo-sheet">
+      <img id="photoBig" alt="Km meter photo" />
+      <p id="photoCaption"></p>
+      <button class="btn" data-close>Close</button>
+    </dialog>
+
+    <dialog id="editDialog" class="sheet">
+      <h3>Edit profile</h3>
+      <form id="editForm" novalidate>
+        <label class="field"><span class="label">Full Name</span>
+          <div class="input-wrap"><input type="text" name="name" required /></div></label>
+        <label class="field"><span class="label">Auto Number <small>(contact office to change)</small></span>
+          <div class="input-wrap locked"><input type="text" name="autoNumber" readonly tabindex="-1" /><span class="suffix">🔒</span></div></label>
+        <p class="msg"></p>
+        <div class="sheet-actions">
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="passwordDialog" class="sheet">
+      <h3>Change password</h3>
+      <form id="passwordForm" novalidate>
+        <label class="field"><span class="label">Current password</span>
+          <div class="input-wrap"><input type="password" name="current" required /></div></label>
+        <label class="field"><span class="label">New password</span>
+          <div class="input-wrap"><input type="password" name="next" placeholder="Min 6 characters" required /></div></label>
+        <label class="field"><span class="label">Confirm new password</span>
+          <div class="input-wrap"><input type="password" name="confirm" required /></div></label>
+        <p class="msg"></p>
+        <div class="sheet-actions">
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn">Update</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="privacyDialog" class="sheet tall">
+      <h3>Privacy Policy</h3>
+      <div class="policy">
+        <p><b>Shishu Mandir Autos</b> is run by the Shishu Mandir trust to support drivers who have received an EV Auto from the trust. This policy explains what we collect and why.</p>
+        <h4>What we collect</h4>
+        <ul>
+          <li>Your name, phone number and auto number</li>
+          <li>Kilometers you run and money you earn each day</li>
+          <li>Photos of your auto's km meter</li>
+        </ul>
+        <h4>Why we collect it</h4>
+        <p>The trust uses this only to keep records of how the autos are used and how they help drivers earn. There is no charge to you for using the auto or this app.</p>
+        <h4>Who can see it</h4>
+        <p>Only you and the trust's administrators can see your entries and photos. We do not sell or share your information with anyone else.</p>
+        <h4>Your password</h4>
+        <p>Your password is stored in a protected (encrypted) form. Nobody, including the trust, can read it.</p>
+        <h4>Your choices</h4>
+        <p>You can update your name and auto number in your profile. To correct an entry or delete your account, please contact the Shishu Mandir office.</p>
+      </div>
+      <button class="btn" data-close>I understand</button>
+    </dialog>
+
+    <dialog id="helpDialog" class="sheet">
+      <h3>Help &amp; support</h3>
+      <div class="policy">
+        <p><b>How to add your daily entry</b></p>
+        <ol>
+          <li>Open <b>Home</b> at the end of the day.</li>
+          <li>Type the kilometers you ran and the money you earned.</li>
+          <li>Tap the camera box and take a clear photo of the km meter.</li>
+          <li>Tap <b>Submit Entry</b>.</li>
+        </ol>
+        <p>Made a mistake, or forgot your password? Please contact the Shishu Mandir office.</p>
+      </div>
+      <button class="btn" data-close>Close</button>
+    </dialog>
+
+    <dialog id="aboutDialog" class="sheet">
+      <div class="logo-box"><img src="images/logo.png" alt="" /></div>
+      <h3 class="center">Shishu Mandir Autos</h3>
+      <p class="muted center">Driver App · Version 1.0</p>
+      <p class="center small">Where liberation is awakening!</p>
+      <button class="btn" data-close>Close</button>
+    </dialog>
+
+    <dialog id="otpDialog" class="sheet">
+      <h3>Verify your phone</h3>
+      <p class="confirm-text">We sent a 6-digit OTP to <b id="otpPhone"></b></p>
+      <p class="test-otp" id="testOtp" hidden></p>
+      <form id="otpForm" novalidate>
+        <div class="input-wrap otp-wrap">
+          <input type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="• • • • • •" />
+        </div>
+        <p class="msg"></p>
+        <button type="submit" class="btn">Verify &amp; Create Account</button>
+        <div class="otp-foot">
+          <button type="button" class="link-btn" id="otpCancel">Change number</button>
+          <button type="button" class="link-btn" id="otpResend" disabled>Resend OTP</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirmDialog" class="sheet">
+      <h3 id="confirmTitle">Are you sure?</h3>
+      <p class="confirm-text" id="confirmText"></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn ghost" id="confirmNo">Cancel</button>
+        <button type="button" class="btn" id="confirmYes">Yes</button>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast"></div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

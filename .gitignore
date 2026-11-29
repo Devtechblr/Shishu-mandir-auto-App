@@ -1,0 +1,27 @@
+# ---- Private app data - NEVER commit ----
+data/
+uploads/
+photos-not-used/
+*.env
+.env*
+
+# ---- Old / unused folders ----
+mobile/
+
+# ---- Local tools ----
+.claude/
+node_modules/
+.DS_Store
+Thumbs.db
+
+# ---- Android / iOS build output ----
+ShishuMandirApp/android/app/build/
+ShishuMandirApp/android/build/
+ShishuMandirApp/android/.gradle/
+ShishuMandirApp/android/.kotlin/
+ShishuMandirApp/android/app/.cxx/
+ShishuMandirApp/android/local.properties
+*.apk
+*.aab
+*.keystore
+!ShishuMandirApp/android/app/debug.keystore

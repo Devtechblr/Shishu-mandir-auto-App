@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Dashboard · Shishu Mandir Autos</title>
+  <link rel="icon" type="image/png" href="images/logo.png" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <!-- Login -->
+  <section id="loginView" class="login-view">
+    <form id="adminLogin" class="login-card" novalidate>
+      <img src="images/logo.png" alt="Shishu Mandir logo" class="login-logo" />
+      <h1>Shishu Mandir Autos</h1>
+      <p class="muted">Admin Dashboard</p>
+      <label>Username<input name="username" autocomplete="username" required /></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
+      <p class="msg"></p>
+      <button class="btn" type="submit">Login</button>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="dashView" hidden>
+    <header class="topbar">
+      <img src="images/logo.png" alt="" class="top-logo" />
+      <div>
+        <h1>Shishu Mandir Autos</h1>
+        <p>Admin Dashboard · Driver daily records</p>
+      </div>
+      <button class="btn ghost" id="logoutBtn">Logout</button>
+    </header>
+
+    <main class="wrap">
+      <div class="filters">
+        <label>Month
+          <input type="month" id="fMonth" />
+        </label>
+        <label>Driver
+          <select id="fDriver"><option value="">All drivers</option></select>
+        </label>
+        <button class="chip" id="fAll">All time</button>
+        <span class="spacer"></span>
+        <button class="btn ghost" id="refreshBtn">↻ Refresh</button>
+        <button class="btn" id="exportBtn">⬇ Export CSV</button>
+      </div>
+
+      <div class="cards">
+        <div class="card"><p class="card-label">Registered drivers</p><p class="card-num" id="cDrivers">0</p></div>
+        <div class="card"><p class="card-label">Entries</p><p class="card-num" id="cEntries">0</p></div>
+        <div class="card"><p class="card-label">Total kilometers</p><p class="card-num" id="cKm">0</p></div>
+        <div class="card hl"><p class="card-label">Total earnings</p><p class="card-num" id="cEarn">₹0</p></div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Driver summary</h2>
+          <p class="muted" id="summaryLabel"></p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Driver</th><th>Phone</th><th>Auto no.</th><th class="r">Days</th><th class="r">Km</th><th class="r">Earnings</th><th class="r">All-time earnings</th><th>Joined</th></tr>
+            </thead>
+            <tbody id="driverRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Daily records</h2>
+          <p class="muted">Click a photo to view the km meter</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Driver</th><th>Phone</th><th>Auto no.</th><th class="r">Km</th><th class="r">Earned</th><th>Meter photo</th><th>Submitted</th></tr>
+            </thead>
+            <tbody id="entryRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <dialog id="photoDialog">
+    <img id="photoBig" alt="Km meter photo" />
+    <p id="photoCaption"></p>
+    <button class="btn" onclick="this.closest('dialog').close()">Close</button>
+  </dialog>
+
+  <script src="admin.js"></script>
+</body>
+</html>
