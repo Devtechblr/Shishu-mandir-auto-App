@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { photoUrl } from '../api';
-import { EvAutoDrive } from '../art';
+import { AutoPhoto } from '../art';
 import { C } from '../theme';
 import { Btn, Sheet } from '../ui';
 import { money, num, prettyDate } from '../utils';
@@ -13,7 +13,7 @@ export default function EntryList({ entries, emptyText }) {
   if (!entries.length) {
     return (
       <View style={st.empty}>
-        <EvAutoDrive width={140} animated={false} faded />
+        <AutoPhoto width={130} animated={false} faded />
         <Text style={st.emptyText}>{emptyText}</Text>
       </View>
     );

@@ -4,7 +4,7 @@ import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { useApp } from '../AppContext';
-import { EvAutoDrive, GreenGradient } from '../art';
+import { AutoPhoto, GreenGradient } from '../art';
 import { C, shadow } from '../theme';
 import { Btn, Credit, Field, LinkText, Msg, Sheet } from '../ui';
 import { digitsOnly, isPhone } from '../utils';
@@ -14,13 +14,15 @@ export default function AuthScreen() {
   const { width, height } = useWindowDimensions();
   const [tab, setTab] = useState('login');
   const small = width < 360 || height < 680;
+  const autoW = Math.min(width * (small ? 0.58 : 0.74), 320);
+  const autoH = autoW * (768 / 900);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.white }} behavior="padding">
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {/* Header */}
         <View style={[st.hero, { paddingTop: insets.top + (small ? 16 : 28) }]}>
-          <View style={st.heroBg}>
+          <View style={[st.heroBg, { bottom: autoH * 0.58 }]}>
             <GreenGradient />
           </View>
           <View style={[st.logoBox, small && { width: 60, height: 60 }]}>
@@ -29,7 +31,7 @@ export default function AuthScreen() {
           <Text style={[st.brand, small && { fontSize: 22 }]}>Shishu Mandir</Text>
           <Text style={st.tagline}>Driver App · Ride Green</Text>
           <View style={{ marginTop: 6 }}>
-            <EvAutoDrive width={Math.min(width * (small ? 0.62 : 0.8), 330)} />
+            <AutoPhoto width={autoW} />
           </View>
         </View>
 

@@ -177,6 +177,51 @@ export function EvAutoDrive({ width = 280, animated = true, faded = false }) {
   );
 }
 
+// ---------------------------------------------------------------
+// Auto photo (background removed) that drives in from the left,
+// gives a small bounce when it stops, then gently bobs.
+// ---------------------------------------------------------------
+const AUTO_PHOTO = require('./assets/auto.png');
+const AUTO_RATIO = 768 / 900; // height / width of the picture
+
+export function AutoPhoto({ width = 280, animated = true, faded = false }) {
+  const height = width * AUTO_RATIO;
+  const x = useRef(new Animated.Value(animated ? -width * 1.5 : 0)).current;
+  const tilt = useRef(new Animated.Value(0)).current;
+  const bob = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!animated) return;
+    const bobLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bob, { toValue: -3, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(bob, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]),
+    );
+    const run = Animated.sequence([
+      Animated.timing(x, { toValue: 0, duration: 1600, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      // small "brake" rock when it stops
+      Animated.timing(tilt, { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.spring(tilt, { toValue: 0, friction: 4, tension: 80, useNativeDriver: true }),
+    ]);
+    run.start(({ finished }) => finished && bobLoop.start());
+    return () => {
+      run.stop();
+      bobLoop.stop();
+    };
+  }, [animated, bob, tilt, x]);
+
+  const rotate = tilt.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '2.5deg'] });
+
+  return (
+    <Animated.Image
+      source={AUTO_PHOTO}
+      resizeMode="contain"
+      style={{ width, height, opacity: faded ? 0.6 : 1, transform: [{ translateX: x }, { translateY: bob }, { rotate }] }}
+    />
+  );
+}
+
 // Green gradient background (fills its parent)
 export function GreenGradient({ radius = 0 }) {
   return (
