@@ -1,9 +1,44 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_URL } from './config';
+import { API_URLS } from './config';
 
 const TOKEN_KEY = 'smt_token';
 let token = null;
 let onLoggedOut = () => {};
+
+// ----- pick the first server address that answers -----
+let API_URL = API_URLS[0];
+let resolving = null;
+
+async function ping(url) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    const r = await fetch(url + '/api/me', { signal: ctrl.signal });
+    return r.status > 0; // any answer (even 401) means the server is there
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+function resolveServer() {
+  if (!resolving) {
+    resolving = (async () => {
+      for (const url of API_URLS) {
+        if (await ping(url)) {
+          API_URL = url;
+          return true;
+        }
+      }
+      return false;
+    })().then((ok) => {
+      if (!ok) resolving = null; // try again next time
+      return ok;
+    });
+  }
+  return resolving;
+}
 
 export const getToken = () => token;
 export const setOnLoggedOut = (fn) => (onLoggedOut = fn);
@@ -20,6 +55,7 @@ export async function saveToken(t) {
 }
 
 export async function api(path, { method = 'GET', body, timeout = 30000 } = {}) {
+  if (!(await resolveServer())) throw new Error('Cannot reach the server. Please check your internet and try again.');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   let res;
@@ -31,6 +67,7 @@ export async function api(path, { method = 'GET', body, timeout = 30000 } = {}) 
       signal: ctrl.signal,
     });
   } catch (e) {
+    resolving = null; // the network may have changed: look for the server again next time
     throw new Error('Cannot reach the server. Please check your internet and try again.');
   } finally {
     clearTimeout(timer);
