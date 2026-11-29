@@ -67,6 +67,116 @@ export function EvAuto({ width = 260, bounce = false, faded = false }) {
   );
 }
 
+// ---------------------------------------------------------------
+// Yellow-green EV Auto (3/4 front view) that drives in from the left.
+// Drawn in layers so the wheels can spin behind the mudguards.
+// ---------------------------------------------------------------
+const VB_W = 320;
+const VB_H = 220;
+const G_DARK = '#0b5d2f';
+
+function SpinWheel({ size }) {
+  return (
+    <Svg width={size} height={size} viewBox="-30 -30 60 60">
+      <Circle r={28} fill="#263238" />
+      <Circle r={20} fill="#37474f" />
+      <Circle r={11} fill="#cfd8dc" />
+      <Path d="M0 -11 V11 M-9.5 -5.5 L9.5 5.5 M-9.5 5.5 L9.5 -5.5" stroke="#78909c" strokeWidth={2.5} />
+      <Circle r={3} fill="#546e7a" />
+    </Svg>
+  );
+}
+
+export function EvAutoDrive({ width = 280, animated = true, faded = false }) {
+  const s = width / VB_W;
+  const height = VB_H * s;
+  const x = useRef(new Animated.Value(animated ? -width * 1.4 : 0)).current;
+  const spin = useRef(new Animated.Value(0)).current;
+  const bob = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!animated) return;
+    const spinLoop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 450, easing: Easing.linear, useNativeDriver: true }));
+    const bobLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bob, { toValue: -3, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(bob, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]),
+    );
+    spinLoop.start();
+    const drive = Animated.timing(x, { toValue: 0, duration: 1800, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    drive.start(({ finished }) => {
+      spinLoop.stop();
+      if (finished) bobLoop.start();
+    });
+    return () => {
+      drive.stop();
+      spinLoop.stop();
+      bobLoop.stop();
+    };
+  }, [animated, bob, spin, x]);
+
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const layer = { position: 'absolute', left: 0, top: 0 };
+  const wheel = (cx, cy, r) => (
+    <Animated.View style={{ position: 'absolute', left: (cx - r) * s, top: (cy - r) * s, transform: [{ rotate }] }}>
+      <SpinWheel size={2 * r * s} />
+    </Animated.View>
+  );
+
+  return (
+    <Animated.View style={{ width, height, opacity: faded ? 0.6 : 1, transform: [{ translateX: x }, { translateY: bob }] }}>
+      {/* shadow */}
+      <Svg style={layer} width={width} height={height} viewBox={`0 0 ${VB_W} ${VB_H}`}>
+        <Ellipse cx={170} cy={202} rx={135} ry={11} fill="rgba(0,0,0,0.18)" />
+      </Svg>
+
+      {wheel(252, 176, 22)}
+
+      {/* body */}
+      <Svg style={layer} width={width} height={height} viewBox={`0 0 ${VB_W} ${VB_H}`}>
+        <Path d="M226 168 Q232 142 258 142 Q282 144 284 168 Z" fill="#1fa855" stroke={G_DARK} strokeWidth={1.5} />
+        <Path d="M150 112 L270 104 Q286 104 286 120 L286 160 Q286 170 274 170 L150 176 Z" fill="#22b35e" stroke={G_DARK} strokeWidth={1.5} />
+        <Path d="M150 160 L286 154 L286 160 Q286 170 274 170 L150 176 Z" fill="#17924a" />
+        <Path d="M96 54 Q118 20 198 18 Q264 18 286 48 Q296 64 296 112 L280 112 L280 82 Q278 60 262 56 L176 56 L150 50 Z" fill="#ffc21a" stroke="#b07c00" strokeWidth={1.5} />
+        <Path d="M96 52 L150 46 L148 58 L104 64 Z" fill="#e6a700" />
+        <Path d="M176 56 L262 56 Q276 60 278 80 L278 110 L176 116 Z" fill="#2f3b42" />
+        <Rect x={200} y={84} width={66} height={26} rx={4} fill="#d9b382" />
+        <Rect x={226} y={62} width={34} height={18} rx={3} fill="#9fd4ff" />
+        <Path d="M178 60 L178 112" stroke="#9aa5ab" strokeWidth={3} />
+        <Path d="M84 60 L170 52 L172 118 L74 124 Z" fill="#ffc21a" stroke="#b07c00" strokeWidth={1.5} />
+        <Path d="M92 66 L164 59 L166 108 L84 114 Z" fill="#a9d8ff" />
+        <Path d="M100 70 L128 67 L104 108 L90 109 Z" fill="#d6eeff" opacity={0.8} />
+        <Path d="M100 104 L150 80" stroke="#263238" strokeWidth={2.5} strokeLinecap="round" />
+        <Rect x={118} y={118} width={22} height={7} rx={1.5} fill="#ff8f1f" />
+        <Path d="M70 128 L172 120 L176 170 Q120 186 86 176 Q66 170 64 150 Z" fill="#26c068" stroke={G_DARK} strokeWidth={1.5} />
+        <Path d="M70 130 L150 124 L148 150 L94 160 Q74 158 70 146 Z" fill="#263238" />
+        <Circle cx={84} cy={142} r={9} fill="#f5f5f5" />
+        <Circle cx={84} cy={142} r={5} fill="#9e9e9e" />
+        <Rect x={104} y={132} width={40} height={18} rx={7} fill="#37474f" />
+        <Circle cx={124} cy={141} r={8} fill="#f5f5f5" />
+        <Circle cx={124} cy={141} r={4.5} fill="#9e9e9e" />
+        <Path d="M90 162 L118 158 M90 167 L118 163 M90 172 L118 168" stroke="#1b5e20" strokeWidth={2} />
+        <Circle cx={74} cy={66} r={8} fill="#455a64" />
+        <Path d="M80 70 L88 76" stroke="#455a64" strokeWidth={2.5} />
+        <Circle cx={172} cy={52} r={7} fill="#455a64" />
+      </Svg>
+
+      {wheel(104, 186, 26)}
+
+      {/* front mudguard, badge, roof text */}
+      <Svg style={layer} width={width} height={height} viewBox={`0 0 ${VB_W} ${VB_H}`}>
+        <Path d="M72 186 Q74 158 104 156 Q132 158 136 182 L126 182 Q122 166 104 166 Q86 167 82 186 Z" fill="#1fa855" stroke={G_DARK} strokeWidth={1.5} />
+        <Circle cx={230} cy={138} r={13} fill="#ffffff" />
+        <Path d="M232 128 L223 141 L230 141 L227 150 L238 136 L231 136 Z" fill="#22b35e" />
+        <SvgText x={216} y={42} textAnchor="middle" fontSize={15} fontWeight="800" fill="#7a5600" letterSpacing={2}>
+          EV AUTO
+        </SvgText>
+      </Svg>
+    </Animated.View>
+  );
+}
+
 // Green gradient background (fills its parent)
 export function GreenGradient({ radius = 0 }) {
   return (

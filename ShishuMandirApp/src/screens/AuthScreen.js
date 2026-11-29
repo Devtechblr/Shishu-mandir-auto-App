@@ -4,7 +4,7 @@ import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { useApp } from '../AppContext';
-import { EvAuto, GreenGradient } from '../art';
+import { EvAutoDrive, GreenGradient } from '../art';
 import { C, shadow } from '../theme';
 import { Btn, Credit, Field, LinkText, Msg, Sheet } from '../ui';
 import { digitsOnly, isPhone } from '../utils';
@@ -29,7 +29,7 @@ export default function AuthScreen() {
           <Text style={[st.brand, small && { fontSize: 22 }]}>Shishu Mandir</Text>
           <Text style={st.tagline}>Driver App · Ride Green</Text>
           <View style={{ marginTop: 6 }}>
-            <EvAuto width={Math.min(width * (small ? 0.62 : 0.78), 320)} bounce />
+            <EvAutoDrive width={Math.min(width * (small ? 0.62 : 0.8), 330)} />
           </View>
         </View>
 
