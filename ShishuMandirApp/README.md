@@ -26,6 +26,9 @@ Rebuild the app after changing it.
 
 Needs Android Studio (for its Java and Android SDK).
 
+> **Windows tip:** Windows limits file paths to 260 characters, and React Native builds create very long paths.
+> Build from a short folder such as `C:\sm` (copy or clone the `ShishuMandirApp` folder there), otherwise the C++ step fails with *"Filename longer than 260 characters"*.
+
 ```powershell
 cd android
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"

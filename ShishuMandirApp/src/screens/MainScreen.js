@@ -1,6 +1,6 @@
 // Main app: top bar, Home / History / Profile, bottom menu
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../AppContext';
 import { GreenGradient, Icon } from '../art';
@@ -27,7 +27,9 @@ export default function MainScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={[st.top, { paddingTop: insets.top + 16 }]}>
-        <GreenGradient />
+        <View style={StyleSheet.absoluteFill}>
+          <GreenGradient />
+        </View>
         <View style={st.logoBox}>
           <Image source={require('../assets/logo.png')} style={st.logo} />
         </View>
@@ -44,11 +46,11 @@ export default function MainScreen() {
         </Pressable>
       </View>
 
-      <View style={{ flex: 1, marginTop: -34 }}>
+      <KeyboardAvoidingView style={{ flex: 1, marginTop: -34 }} behavior="padding">
         {tab === 'home' && <HomeScreen goHistory={() => setTab('history')} dataVersion={dataVersion} onSubmitted={() => setDataVersion((v) => v + 1)} />}
         {tab === 'history' && <HistoryScreen dataVersion={dataVersion} />}
         {tab === 'profile' && <ProfileScreen />}
-      </View>
+      </KeyboardAvoidingView>
 
       <View style={[st.nav, { paddingBottom: 8 + insets.bottom }]}>
         {TABS.map((t) => {
@@ -75,6 +77,7 @@ const st = StyleSheet.create({
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
     overflow: 'hidden',
+    backgroundColor: C.greenDark,
   },
   logoBox: { width: 46, height: 46, borderRadius: 14, backgroundColor: C.white, padding: 3 },
   logo: { width: '100%', height: '100%', borderRadius: 10, resizeMode: 'contain' },

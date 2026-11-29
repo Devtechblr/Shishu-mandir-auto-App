@@ -1,6 +1,6 @@
 // Login / Register (trust's list + OTP)
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { useApp } from '../AppContext';
@@ -16,7 +16,7 @@ export default function AuthScreen() {
   const small = width < 360 || height < 680;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.white }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.white }} behavior="padding">
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {/* Header */}
         <View style={[st.hero, { paddingTop: insets.top + (small ? 16 : 28) }]}>
@@ -267,7 +267,7 @@ function OtpSheet({ visible, phone, testOtp, resendIn, onClose, onResend, onVeri
 
 const st = StyleSheet.create({
   hero: { alignItems: 'center', paddingHorizontal: 20, paddingBottom: 6 },
-  heroBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 56, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: 'hidden' },
+  heroBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 56, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: 'hidden', backgroundColor: C.greenDark },
   logoBox: { width: 72, height: 72, borderRadius: 20, backgroundColor: C.white, padding: 5, marginBottom: 10, ...shadow, shadowOpacity: 0.25 },
   logo: { width: '100%', height: '100%', borderRadius: 15, resizeMode: 'contain' },
   brand: { color: C.white, fontSize: 26, fontWeight: '800', letterSpacing: 0.5 },
