@@ -1,7 +1,7 @@
 // Profile: details, totals, edit, password, privacy, help, about, logout
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { api } from '../api';
+import { changePassword, updateName } from '../backend';
 import { useApp } from '../AppContext';
 import { Icon } from '../art';
 import { C, shadow } from '../theme';
@@ -95,7 +95,7 @@ function EditSheet({ visible, onClose }) {
     if (name.trim().length < 2) return setMsg({ text: 'Enter your full name' });
     setBusy(true);
     try {
-      setMe(await api('/api/me', { method: 'PUT', body: { name } }));
+      setMe(await updateName(name));
       onClose();
       toast('Profile updated ✓');
     } catch (e) {
@@ -138,7 +138,7 @@ function PasswordSheet({ visible, onClose }) {
     if (next !== again) return setMsg({ text: 'New passwords do not match' });
     setBusy(true);
     try {
-      await api('/api/me/password', { method: 'POST', body: { current, next } });
+      await changePassword(current, next);
       onClose();
       toast('Password changed ✓');
     } catch (e) {
@@ -207,15 +207,15 @@ const PRIVACY = [
   { h: 'Who can see it' },
   { p: 'Only you and the trust’s administrators can see your entries and photos. We do not sell or share your information with anyone else.' },
   { h: 'Your password' },
-  { p: 'Your password is stored in a protected (encrypted) form. Nobody, including the trust, can read it.' },
+  { p: 'Your account is kept by Google Firebase. Your password is stored in a protected (encrypted) form. Nobody, including the trust, can read it.' },
   { h: 'Your choices' },
-  { p: 'You can update your name in your profile. To correct an entry, change your auto number or delete your account, please contact the Shishu Mandir office.' },
+  { p: 'You can update your name and password in your profile, and reset a forgotten password by OTP. To correct an entry, change your auto number or delete your account, please contact the Shishu Mandir office.' },
 ];
 
 const HELP = [
   { h: 'How to add your daily entry' },
   { p: '1. Open Home at the end of the day.\n2. Type the kilometers you ran and the money you earned.\n3. Tap the camera box and take a clear photo of the km meter.\n4. Tap Submit Entry, then Submit.' },
-  { p: 'Made a mistake, or forgot your password? Please contact the Shishu Mandir office.' },
+  { p: 'Forgot your password? On the login screen tap Forgot password? and verify your phone with an OTP. Made a mistake in an entry? Please contact the Shishu Mandir office.' },
 ];
 
 const st = StyleSheet.create({

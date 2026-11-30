@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Animated, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppContext } from './src/AppContext';
-import { api, loadToken, saveToken, setOnLoggedOut } from './src/api';
+import { logout as fbLogout, watchSession } from './src/backend';
 import { C } from './src/theme';
 import { Btn, Sheet } from './src/ui';
 import AuthScreen from './src/screens/AuthScreen';
@@ -36,33 +36,21 @@ function Root() {
     setAsk(null);
   };
 
-  // ----- session -----
-  const login = useCallback(async (token) => {
-    await saveToken(token);
-    setMe(await api('/api/me'));
-  }, []);
-
+  // ----- session (Firebase) -----
   const logout = useCallback(async () => {
-    try {
-      await api('/api/logout', { method: 'POST' });
-    } catch {}
-    await saveToken(null);
+    await fbLogout();
     setMe(null);
   }, []);
 
   useEffect(() => {
-    setOnLoggedOut(() => setMe(null));
-    (async () => {
-      try {
-        if (await loadToken()) setMe(await api('/api/me'));
-      } catch {
-        await saveToken(null);
-      }
+    const unsub = watchSession((profile) => {
+      setMe(profile);
       setBooting(false);
-    })();
+    });
+    return unsub;
   }, []);
 
-  const ctx = useMemo(() => ({ me, setMe, toast, confirm, login, logout }), [me, toast, confirm, login, logout]);
+  const ctx = useMemo(() => ({ me, setMe, toast, confirm, logout }), [me, toast, confirm, logout]);
 
   return (
     <AppContext.Provider value={ctx}>

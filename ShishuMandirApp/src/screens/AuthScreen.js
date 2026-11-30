@@ -1,8 +1,8 @@
-// Login / Register (trust's list + OTP)
+// Login / Register (trust's list + SMS OTP) / Forgot password – Firebase
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '../api';
+import { cancelOtp, completeRegistration, isRegistered, login, lookupPhone, resetPasswordWithOtp, sendOtp } from '../backend';
 import { useApp } from '../AppContext';
 import { AutoPhoto, GreenGradient } from '../art';
 import { C, shadow } from '../theme';
@@ -14,7 +14,7 @@ export default function AuthScreen() {
   const { width, height } = useWindowDimensions();
   const [tab, setTab] = useState('login');
   const small = width < 360 || height < 680;
-  const autoW = Math.min(width * (small ? 0.58 : 0.74), 320);
+  const autoW = Math.min(width * (small ? 0.5 : 0.6), 260);
   const autoH = autoW * (768 / 900);
 
   return (
@@ -25,12 +25,21 @@ export default function AuthScreen() {
           <View style={[st.heroBg, { bottom: autoH * 0.58 }]}>
             <GreenGradient />
           </View>
-          <View style={[st.logoBox, small && { width: 60, height: 60 }]}>
-            <Image source={require('../assets/logo.png')} style={st.logo} />
+          {/* Logo banner: logo left, name + motto right */}
+          <View style={st.banner}>
+            <View style={[st.logoBox, small && st.logoBoxSmall]}>
+              <Image source={require('../assets/logo.png')} style={st.logo} />
+            </View>
+            <View style={st.bannerText}>
+              <Text style={[st.brand, small && { fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit>
+                Shishu Mandir
+              </Text>
+              <Text style={[st.motto, small && { fontSize: 12 }]} numberOfLines={2}>
+                Where liberation is awakening!
+              </Text>
+            </View>
           </View>
-          <Text style={[st.brand, small && { fontSize: 22 }]}>Shishu Mandir</Text>
-          <Text style={st.tagline}>Driver App · Ride Green</Text>
-          <View style={{ marginTop: 6 }}>
+          <View style={{ marginTop: 10 }}>
             <AutoPhoto width={autoW} />
           </View>
         </View>
@@ -56,19 +65,19 @@ export default function AuthScreen() {
 
 // ---------------- Login ----------------
 function LoginForm({ onRegister }) {
-  const { login } = useApp();
+  const { setMe } = useApp();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [msg, setMsg] = useState({ text: '' });
   const [busy, setBusy] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   const submit = async () => {
     if (!isPhone(phone)) return setMsg({ text: 'Enter a valid 10-digit phone number' });
     if (!password) return setMsg({ text: 'Enter your password' });
     setBusy(true);
     try {
-      const r = await api('/api/login', { method: 'POST', body: { phone, password } });
-      await login(r.token);
+      setMe(await login(phone, password));
     } catch (e) {
       setMsg({ text: e.message });
       setBusy(false);
@@ -79,24 +88,21 @@ function LoginForm({ onRegister }) {
     <View style={st.form}>
       <Field label="Phone Number" prefix="+91" value={phone} onChangeText={(v) => setPhone(digitsOnly(v, 10))} keyboardType="number-pad" placeholder="Enter 10-digit number" maxLength={10} />
       <Field label="Password" password value={password} onChangeText={setPassword} placeholder="Enter password" onSubmitEditing={submit} />
-      <LinkText
-        title="Forgot password?"
-        style={{ alignSelf: 'flex-end', fontSize: 13 }}
-        onPress={() => setMsg({ text: 'Please contact the Shishu Mandir office to reset your password.', ok: true })}
-      />
+      <LinkText title="Forgot password?" style={{ alignSelf: 'flex-end', fontSize: 13 }} onPress={() => setForgotOpen(true)} />
       <Msg {...msg} />
       <Btn title="Login" onPress={submit} loading={busy} />
       <View style={st.switchRow}>
         <Text style={st.switchText}>New driver? </Text>
         <LinkText title="Register here" onPress={onRegister} />
       </View>
+      <ForgotSheet visible={forgotOpen} startPhone={phone} onClose={() => setForgotOpen(false)} />
     </View>
   );
 }
 
 // ---------------- Register ----------------
 function RegisterForm({ onLogin }) {
-  const { login } = useApp();
+  const { setMe } = useApp();
   const [phone, setPhone] = useState('');
   const [found, setFound] = useState(null); // { phone, autoNumber }
   const [lookup, setLookup] = useState({ text: 'Enter your phone number to find your details', kind: '' });
@@ -106,11 +112,9 @@ function RegisterForm({ onLogin }) {
   const [msg, setMsg] = useState({ text: '' });
   const [busy, setBusy] = useState(false);
   const [otpOpen, setOtpOpen] = useState(false);
-  const [testOtp, setTestOtp] = useState('');
-  const [resendIn, setResendIn] = useState(0);
   const latest = useRef('');
 
-  // Look up the phone number in the trust's records as soon as 10 digits are typed
+  // Look up the phone number in the trust's list as soon as 10 digits are typed
   useEffect(() => {
     latest.current = phone;
     setMsg({ text: '' });
@@ -119,7 +123,7 @@ function RegisterForm({ onLogin }) {
     if (!isPhone(phone)) return setLookup({ text: 'Enter a valid 10-digit mobile number', kind: 'err' });
     if (found?.phone === phone) return;
     setLookup({ text: 'Checking Shishu Mandir records...', kind: 'wait' });
-    api('/api/register/lookup', { method: 'POST', body: { phone } })
+    lookupPhone(phone)
       .then((r) => {
         if (latest.current !== phone) return;
         setFound({ phone, autoNumber: r.autoNumber || '—' });
@@ -130,19 +134,6 @@ function RegisterForm({ onLogin }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone]);
 
-  // Resend countdown
-  useEffect(() => {
-    if (resendIn <= 0) return;
-    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
-    return () => clearTimeout(t);
-  }, [resendIn]);
-
-  const sendOtp = async () => {
-    const r = await api('/api/register/send-otp', { method: 'POST', body: { phone: found.phone } });
-    setTestOtp(r.testOtp || '');
-    setResendIn(r.resendIn || 30);
-  };
-
   const createAccount = async () => {
     if (!found) return setMsg({ text: 'Enter your phone number first' });
     if (name.trim().length < 2) return setMsg({ text: 'Enter your full name' });
@@ -150,7 +141,7 @@ function RegisterForm({ onLogin }) {
     if (password !== confirmPw) return setMsg({ text: 'Passwords do not match' });
     setBusy(true);
     try {
-      await sendOtp();
+      await sendOtp(found.phone);
       setOtpOpen(true);
     } catch (e) {
       setMsg({ text: e.message });
@@ -184,39 +175,52 @@ function RegisterForm({ onLogin }) {
       <OtpSheet
         visible={otpOpen}
         phone={found?.phone}
-        testOtp={testOtp}
-        resendIn={resendIn}
-        onClose={() => setOtpOpen(false)}
-        onResend={sendOtp}
-        onVerify={async (otp) => {
-          const r = await api('/api/register', { method: 'POST', body: { phone: found.phone, otp, name, password } });
+        title="Verify your phone"
+        button="Verify & Create Account"
+        onClose={() => {
+          cancelOtp();
           setOtpOpen(false);
-          await login(r.token);
         }}
+        onVerify={async (code) => {
+          const profile = await completeRegistration({ phone: found.phone, code, name, password });
+          setOtpOpen(false);
+          setMe(profile);
+        }}
+        welcome="Welcome to Shishu Mandir ✓"
       />
     </View>
   );
 }
 
-function OtpSheet({ visible, phone, testOtp, resendIn, onClose, onResend, onVerify }) {
+// ---------------- OTP sheet (register + forgot password) ----------------
+function OtpSheet({ visible, phone, title, button, onClose, onVerify, welcome, children }) {
   const { toast } = useApp();
   const [otp, setOtp] = useState('');
   const [msg, setMsg] = useState({ text: '' });
   const [busy, setBusy] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
 
   useEffect(() => {
     if (visible) {
       setOtp('');
       setMsg({ text: '' });
+      setBusy(false);
+      setResendIn(30);
     }
   }, [visible]);
+
+  useEffect(() => {
+    if (!visible || resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn, visible]);
 
   const verify = async () => {
     if (!/^\d{6}$/.test(otp)) return setMsg({ text: 'Enter the 6-digit OTP' });
     setBusy(true);
     try {
       await onVerify(otp);
-      toast('Welcome to Shishu Mandir ✓');
+      if (welcome) toast(welcome);
     } catch (e) {
       setMsg({ text: e.message });
       setBusy(false);
@@ -224,15 +228,10 @@ function OtpSheet({ visible, phone, testOtp, resendIn, onClose, onResend, onVeri
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Verify your phone">
+    <Sheet visible={visible} onClose={onClose} title={title}>
       <Text style={{ fontSize: 15, color: '#2c4a38' }}>
-        We sent a 6-digit OTP to <Text style={{ fontWeight: '700' }}>+91 {phone}</Text>
+        We sent a 6-digit OTP by SMS to <Text style={{ fontWeight: '700' }}>+91 {phone}</Text>
       </Text>
-      {!!testOtp && (
-        <View style={st.testOtp}>
-          <Text style={st.testOtpText}>Test mode (no SMS set up yet) – your OTP is {testOtp}</Text>
-        </View>
-      )}
       <Field
         value={otp}
         onChangeText={(v) => setOtp(digitsOnly(v, 6))}
@@ -245,8 +244,9 @@ function OtpSheet({ visible, phone, testOtp, resendIn, onClose, onResend, onVeri
         inputStyle={{ textAlign: 'center', fontSize: 24, letterSpacing: 10, fontWeight: '700' }}
         onSubmitEditing={verify}
       />
+      {children}
       <Msg {...msg} />
-      <Btn title="Verify & Create Account" onPress={verify} loading={busy} />
+      <Btn title={button} onPress={verify} loading={busy} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <LinkText title="Change number" onPress={onClose} />
         <LinkText
@@ -255,7 +255,8 @@ function OtpSheet({ visible, phone, testOtp, resendIn, onClose, onResend, onVeri
           onPress={async () => {
             setMsg({ text: '' });
             try {
-              await onResend();
+              await sendOtp(phone);
+              setResendIn(30);
               setMsg({ text: 'New OTP sent', ok: true });
             } catch (e) {
               setMsg({ text: e.message });
@@ -267,12 +268,92 @@ function OtpSheet({ visible, phone, testOtp, resendIn, onClose, onResend, onVeri
   );
 }
 
+// ---------------- Forgot password (OTP + new password) ----------------
+function ForgotSheet({ visible, startPhone, onClose }) {
+  const { setMe } = useApp();
+  const [phone, setPhone] = useState('');
+  const [msg, setMsg] = useState({ text: '' });
+  const [busy, setBusy] = useState(false);
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [newPw, setNewPw] = useState('');
+  const [againPw, setAgainPw] = useState('');
+
+  useEffect(() => {
+    if (visible) {
+      setPhone(startPhone || '');
+      setMsg({ text: '' });
+      setNewPw('');
+      setAgainPw('');
+    }
+  }, [visible, startPhone]);
+
+  const send = async () => {
+    if (!isPhone(phone)) return setMsg({ text: 'Enter a valid 10-digit phone number' });
+    setBusy(true);
+    try {
+      if (!(await isRegistered(phone))) throw new Error('No account with this number. Please register first.');
+      await sendOtp(phone);
+      setOtpOpen(true);
+    } catch (e) {
+      setMsg({ text: e.message });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <>
+      <Sheet visible={visible && !otpOpen} onClose={onClose} title="Forgot password">
+        <Text style={{ fontSize: 14, color: '#2c4a38' }}>Enter your phone number. We will send an OTP by SMS so you can set a new password.</Text>
+        <Field label="Phone Number" prefix="+91" value={phone} onChangeText={(v) => setPhone(digitsOnly(v, 10))} keyboardType="number-pad" maxLength={10} />
+        <Msg {...msg} />
+        <Btn title="Send OTP" onPress={send} loading={busy} />
+      </Sheet>
+      <OtpSheet
+        visible={visible && otpOpen}
+        phone={phone}
+        title="Set a new password"
+        button="Save new password"
+        onClose={() => {
+          cancelOtp();
+          setOtpOpen(false);
+        }}
+        onVerify={async (code) => {
+          if (newPw.length < 6) throw new Error('New password must be at least 6 characters');
+          if (newPw !== againPw) throw new Error('New passwords do not match');
+          const profile = await resetPasswordWithOtp({ phone, code, newPassword: newPw });
+          setOtpOpen(false);
+          onClose();
+          setMe(profile);
+        }}
+        welcome="Password changed ✓">
+        <Field label="New password" password value={newPw} onChangeText={setNewPw} placeholder="Min 6 characters" />
+        <Field label="Confirm new password" password value={againPw} onChangeText={setAgainPw} />
+      </OtpSheet>
+    </>
+  );
+}
+
 const st = StyleSheet.create({
   hero: { alignItems: 'center', paddingHorizontal: 20, paddingBottom: 6 },
   heroBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 56, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: 'hidden', backgroundColor: C.greenDark },
-  logoBox: { width: 72, height: 72, borderRadius: 20, backgroundColor: C.white, padding: 5, marginBottom: 10, ...shadow, shadowOpacity: 0.25 },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    alignSelf: 'stretch',
+    backgroundColor: C.white,
+    borderRadius: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    ...shadow,
+    shadowOpacity: 0.2,
+  },
+  bannerText: { flex: 1, minWidth: 0 },
+  logoBox: { width: 68, height: 68, borderRadius: 18, backgroundColor: C.white, padding: 4, borderWidth: 1, borderColor: '#eef2ef' },
+  logoBoxSmall: { width: 56, height: 56 },
+  motto: { color: '#111', fontSize: 14, fontWeight: '700', marginTop: 2 },
   logo: { width: '100%', height: '100%', borderRadius: 15, resizeMode: 'contain' },
-  brand: { color: C.white, fontSize: 26, fontWeight: '800', letterSpacing: 0.5 },
+  brand: { color: '#178a42', fontSize: 27, fontWeight: '800' },
   tagline: { color: C.white, opacity: 0.9, fontSize: 13, letterSpacing: 1, marginTop: 2 },
   body: { paddingHorizontal: 20, paddingTop: 8 },
   tabs: { flexDirection: 'row', backgroundColor: C.greenLight, borderRadius: 12, padding: 4, marginBottom: 20 },
@@ -283,6 +364,4 @@ const st = StyleSheet.create({
   lookup: { fontSize: 13, marginTop: -6 },
   switchRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' },
   switchText: { color: C.muted, fontSize: 14 },
-  testOtp: { backgroundColor: '#fff7e0', borderWidth: 1, borderStyle: 'dashed', borderColor: '#e5b100', borderRadius: 10, padding: 10 },
-  testOtpText: { color: '#7a5a00', fontSize: 13, textAlign: 'center' },
 });

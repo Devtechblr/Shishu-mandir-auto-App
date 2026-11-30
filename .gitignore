@@ -25,3 +25,11 @@ ShishuMandirApp/android/local.properties
 *.aab
 *.keystore
 !ShishuMandirApp/android/app/debug.keystore
+
+# ---- Firebase keys - NEVER commit (public repo) ----
+google-services.json
+GoogleService-Info.plist
+firebase/service-account.json
+*service-account*.json
+firebase/node_modules/
+.firebase/

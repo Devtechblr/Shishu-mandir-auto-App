@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Shishu Mandir – Storage security rules (km-meter photos)
+// Paste into Firebase console → Storage → Rules → Publish
+// (or deploy with: firebase deploy --only storage)
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // meterPhotos/{driver uid}/{YYYY-MM-DD}.jpg
+    match /meterPhotos/{uid}/{fileName} {
+      // only the driver can see their own photos (the trust sees them in the Firebase console)
+      allow read: if request.auth != null && request.auth.uid == uid;
+
+      // the driver can upload (or re-try an upload) for a date until that day's entry is submitted
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && fileName.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}[.]jpg$')
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*')
+        && !firestore.exists(/databases/(default)/documents/drivers/$(uid)/entries/$(fileName.split('[.]')[0]));
+
+      allow delete: if false;
+    }
+  }
+}

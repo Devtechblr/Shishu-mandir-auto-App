@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
-import { api } from '../api';
+import { addEntry, listEntries, loadProfile } from '../backend';
 import { useApp } from '../AppContext';
 import { Icon } from '../art';
 import { C } from '../theme';
@@ -10,7 +10,7 @@ import { Btn, Card, Field, LinkText, Msg, Stepper } from '../ui';
 import { localDate, money, num, prettyDate, prettyMonth, shiftDate, shiftMonth, thisMonth } from '../utils';
 import EntryList from './EntryList';
 
-const PHOTO_OPTIONS = { mediaType: 'photo', includeBase64: true, maxWidth: 1280, maxHeight: 1280, quality: 0.8, saveToPhotos: false };
+const PHOTO_OPTIONS = { mediaType: 'photo', maxWidth: 1280, maxHeight: 1280, quality: 0.75, saveToPhotos: false };
 
 export default function HomeScreen({ goHistory, dataVersion, onSubmitted }) {
   const { me, setMe, toast, confirm } = useApp();
@@ -24,7 +24,7 @@ export default function HomeScreen({ goHistory, dataVersion, onSubmitted }) {
   const [refreshing, setRefreshing] = useState(false);
 
   const getMonth = useCallback(async (m) => {
-    if (!cache.current[m]) cache.current[m] = (await api('/api/entries?month=' + m)).entries;
+    if (!cache.current[m]) cache.current[m] = (await listEntries(m)).entries;
     return cache.current[m];
   }, []);
 
@@ -35,6 +35,7 @@ export default function HomeScreen({ goHistory, dataVersion, onSubmitted }) {
   const [photo, setPhoto] = useState(null); // { uri, data }
   const [msg, setMsg] = useState({ text: '' });
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null); // photo upload 0..1
 
   const load = useCallback(async () => {
     try {
@@ -60,7 +61,7 @@ export default function HomeScreen({ goHistory, dataVersion, onSubmitted }) {
     setRefreshing(true);
     cache.current = {};
     try {
-      setMe(await api('/api/me'));
+      setMe(await loadProfile());
     } catch {}
     await load();
     setRefreshing(false);
@@ -81,8 +82,8 @@ export default function HomeScreen({ goHistory, dataVersion, onSubmitted }) {
         return setMsg({ text: r.errorMessage || 'Could not take the photo. Please try again.' });
       }
       const a = r.assets?.[0];
-      if (!a?.base64) return setMsg({ text: 'Could not read this photo. Please try again.' });
-      setPhoto({ uri: a.uri, data: `data:${a.type || 'image/jpeg'};base64,${a.base64}` });
+      if (!a?.uri) return setMsg({ text: 'Could not read this photo. Please try again.' });
+      setPhoto({ uri: a.uri });
     } catch (e) {
       setMsg({ text: 'Could not open the camera. Please try again.' });
     }
@@ -103,19 +104,21 @@ export default function HomeScreen({ goHistory, dataVersion, onSubmitted }) {
     if (!ok) return;
     setBusy(true);
     try {
-      await api('/api/entries', { method: 'POST', body: { date, km: k, earnings: amt, photo: photo.data }, timeout: 90000 });
+      setProgress(0);
+      await addEntry({ date, km: k, earnings: amt, photoUri: photo.uri, onProgress: setProgress });
       toast('Entry submitted ✓');
       setKm('');
       setEarnings('');
       setPhoto(null);
       setMsg({ text: '' });
       setDate(today);
-      setMe(await api('/api/me'));
+      setMe(await loadProfile());
       onSubmitted();
     } catch (e) {
       setMsg({ text: e.message });
     }
     setBusy(false);
+    setProgress(null);
   };
 
   return (
@@ -204,6 +207,7 @@ export default function HomeScreen({ goHistory, dataVersion, onSubmitted }) {
         </View>
 
         <Msg {...msg} />
+        {busy && progress !== null && <Text style={st.uploading}>Uploading photo… {Math.round(progress * 100)}%</Text>}
         <Btn title={alreadyForDate ? 'Already submitted for this date' : 'Submit Entry'} onPress={submit} loading={busy} disabled={!!alreadyForDate} />
       </Card>
 
@@ -255,6 +259,7 @@ export const st = StyleSheet.create({
   photoEmpty: { flex: 1, minHeight: 126, alignItems: 'center', justifyContent: 'center', gap: 6 },
   photoText: { fontSize: 13, fontWeight: '600', color: C.greenDark },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, marginBottom: 12 },
+  uploading: { textAlign: 'center', color: C.greenDark, fontSize: 13, fontWeight: '600' },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: C.greenDeep },
 });
 

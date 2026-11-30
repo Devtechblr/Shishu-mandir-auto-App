@@ -1,0 +1,75 @@
+rules_version = '2';
+
+// Shishu Mandir – Firestore security rules
+// Paste into Firebase console → Firestore Database → Rules → Publish
+// (or deploy with: firebase deploy --only firestore:rules)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    // The signed-in driver's verified phone number, e.g. "9686357511"
+    function myPhone() {
+      return request.auth.token.phone_number;
+    }
+    function approved(phone) {
+      return get(/databases/$(database)/documents/approvedDrivers/$(phone)).data;
+    }
+    function validName(n) {
+      return n is string && n.size() >= 2 && n.size() <= 60;
+    }
+
+    // Trust's list of drivers. Added only by the trust in the Firebase console.
+    // The app may look up ONE number at a time (registration screen), never list them all.
+    match /approvedDrivers/{phone} {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // Which numbers already have an account (so the app can say "please login")
+    match /registeredPhones/{phone} {
+      allow get: if true;
+      allow create: if signedIn()
+        && myPhone() == '+91' + phone
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow list, update, delete: if false;
+    }
+
+    // Driver profile: only the driver can read it; only the name can change
+    match /drivers/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'autoNumber', 'createdAt'])
+        && myPhone() == '+91' + request.resource.data.phone
+        && exists(/databases/$(database)/documents/approvedDrivers/$(request.resource.data.phone))
+        && request.resource.data.autoNumber == approved(request.resource.data.phone).autoNumber
+        && validName(request.resource.data.name)
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && validName(request.resource.data.name);
+      allow list, delete: if false;
+
+      // Daily entries: one per date, cannot be changed or deleted after submitting
+      match /entries/{date} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['date', 'km', 'earnings', 'photoPath', 'createdAt'])
+          && request.resource.data.date == date
+          && request.resource.data.km is number
+          && request.resource.data.km >= 0 && request.resource.data.km <= 1000
+          && request.resource.data.earnings is number
+          && request.resource.data.earnings >= 0 && request.resource.data.earnings <= 100000
+          && request.resource.data.photoPath == 'meterPhotos/' + uid + '/' + date + '.jpg'
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

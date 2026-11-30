@@ -1,7 +1,7 @@
 // List of daily entries + full-size meter photo viewer
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { photoUrl } from '../api';
+import { photoUrl } from '../backend';
 import { AutoPhoto } from '../art';
 import { C } from '../theme';
 import { Btn, Sheet } from '../ui';
@@ -23,7 +23,7 @@ export default function EntryList({ entries, emptyText }) {
     <View style={{ gap: 10 }}>
       {entries.map((e) => (
         <Pressable key={e.id} style={({ pressed }) => [st.row, pressed && { opacity: 0.8 }]} onPress={() => setOpen(e)}>
-          <Image source={{ uri: photoUrl(e.photo) }} style={st.thumb} />
+          <Photo path={e.photoPath} style={st.thumb} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={st.date} numberOfLines={1}>
               {prettyDate(e.date)}
@@ -37,7 +37,7 @@ export default function EntryList({ entries, emptyText }) {
       <Sheet visible={!!open} onClose={() => setOpen(null)}>
         {open && (
           <>
-            <Image source={{ uri: photoUrl(open.photo) }} style={st.big} resizeMode="contain" />
+            <Photo path={open.photoPath} style={st.big} resizeMode="contain" />
             <Text style={st.caption}>
               {prettyDate(open.date)} · {num(open.km)} km · {money(open.earnings)}
             </Text>
@@ -47,6 +47,19 @@ export default function EntryList({ entries, emptyText }) {
       </Sheet>
     </View>
   );
+}
+
+// Loads the photo's download link from Firebase Storage, then shows it
+function Photo({ path: photoPath, style, resizeMode }) {
+  const [uri, setUri] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    if (photoPath) photoUrl(photoPath).then((u) => alive && setUri(u)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [photoPath]);
+  return uri ? <Image source={{ uri }} style={style} resizeMode={resizeMode} /> : <View style={style} />;
 }
 
 const st = StyleSheet.create({

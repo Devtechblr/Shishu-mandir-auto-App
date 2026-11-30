@@ -1,7 +1,7 @@
 // History: all entries with month filter or all time
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { api } from '../api';
+import { listEntries } from '../backend';
 import { useApp } from '../AppContext';
 import { C } from '../theme';
 import { Card, Stepper } from '../ui';
@@ -16,7 +16,7 @@ export default function HistoryScreen({ dataVersion }) {
 
   const load = useCallback(async () => {
     try {
-      setData(await api('/api/entries' + (month ? '?month=' + month : '')));
+      setData(await listEntries(month || null));
     } catch (e) {
       toast(e.message);
     }

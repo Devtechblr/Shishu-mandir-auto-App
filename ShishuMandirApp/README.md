@@ -3,24 +3,12 @@
 Android and iOS app for drivers. Built with plain **React Native CLI** (no Expo).
 Android builds with **Gradle**; iOS builds with **Xcode** on a Mac.
 
-The app talks to the Shishu Mandir server (`../server.js`). Start the server first:
+The app uses **Firebase** (Authentication, Firestore, Storage) – no PC server needed.
 
-```
-cd ..
-node server.js
-```
+## 1. Firebase setup
 
-## 1. Set the server address
-
-Edit `src/config.js`:
-
-| Where the app runs | API_URL |
-|---|---|
-| Android emulator on this computer | `http://10.0.2.2:5173` |
-| Real phone on the same Wi-Fi | `http://<this computer's IP>:5173` |
-| After the server is online | `https://your-domain.com` |
-
-Rebuild the app after changing it.
+Follow `../FIREBASE-SETUP.md`, then put **`google-services.json`** in `android/app/`
+(and `GoogleService-Info.plist` in `ios/ShishuMandirApp/` for iPhone). The build fails without it.
 
 ## 2. Android (Windows – Gradle)
 
@@ -74,4 +62,4 @@ Or open `ios/ShishuMandirApp.xcworkspace` in Xcode → set your Team → Product
 - `src/screens/` – Login/Register (+OTP), Home, History, Profile
 - `src/ui.js` – buttons, inputs, sheets
 - `src/art.js` – EV Auto drawing and icons
-- `src/api.js`, `src/config.js` – server connection
+- `src/backend.js` – all Firebase code (login, OTP, entries, photos)
