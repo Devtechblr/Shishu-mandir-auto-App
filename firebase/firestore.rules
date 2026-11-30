@@ -9,9 +9,13 @@ service cloud.firestore {
     function signedIn() {
       return request.auth != null;
     }
-    // The signed-in driver's verified phone number, e.g. "9686357511"
-    function myPhone() {
-      return request.auth.token.phone_number;
+    // Is the signed-in driver the owner of this 10-digit phone number?
+    // - with OTP: Firebase gives a verified phone_number (+91...)
+    // - without OTP (current setting): the login e-mail is <phone>@drivers.shishumandir.app
+    // When OTP is switched on in the app, remove the e-mail line to require a verified phone.
+    function ownsPhone(phone) {
+      return request.auth.token.get('phone_number', '') == '+91' + phone
+        || request.auth.token.get('email', '') == phone + '@drivers.shishumandir.app';
     }
     function approved(phone) {
       return get(/databases/$(database)/documents/approvedDrivers/$(phone)).data;
@@ -31,7 +35,7 @@ service cloud.firestore {
     match /registeredPhones/{phone} {
       allow get: if true;
       allow create: if signedIn()
-        && myPhone() == '+91' + phone
+        && ownsPhone(phone)
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid;
       allow list, update, delete: if false;
@@ -43,7 +47,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'phone', 'autoNumber', 'createdAt'])
-        && myPhone() == '+91' + request.resource.data.phone
+        && ownsPhone(request.resource.data.phone)
         && exists(/databases/$(database)/documents/approvedDrivers/$(request.resource.data.phone))
         && request.resource.data.autoNumber == approved(request.resource.data.phone).autoNumber
         && validName(request.resource.data.name)

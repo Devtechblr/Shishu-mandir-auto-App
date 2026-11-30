@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cancelOtp, completeRegistration, isRegistered, login, lookupPhone, resetPasswordWithOtp, sendOtp } from '../backend';
+import { OTP_ENABLED, cancelOtp, completeRegistration, isRegistered, login, lookupPhone, registerWithoutOtp, resetPasswordWithOtp, sendOtp } from '../backend';
 import { useApp } from '../AppContext';
 import { AutoPhoto, GreenGradient } from '../art';
 import { C, shadow } from '../theme';
@@ -88,7 +88,11 @@ function LoginForm({ onRegister }) {
     <View style={st.form}>
       <Field label="Phone Number" prefix="+91" value={phone} onChangeText={(v) => setPhone(digitsOnly(v, 10))} keyboardType="number-pad" placeholder="Enter 10-digit number" maxLength={10} />
       <Field label="Password" password value={password} onChangeText={setPassword} placeholder="Enter password" onSubmitEditing={submit} />
-      <LinkText title="Forgot password?" style={{ alignSelf: 'flex-end', fontSize: 13 }} onPress={() => setForgotOpen(true)} />
+      <LinkText
+        title="Forgot password?"
+        style={{ alignSelf: 'flex-end', fontSize: 13 }}
+        onPress={() => (OTP_ENABLED ? setForgotOpen(true) : setMsg({ text: 'Please contact the Shishu Mandir office to reset your password.', ok: true }))}
+      />
       <Msg {...msg} />
       <Btn title="Login" onPress={submit} loading={busy} />
       <View style={st.switchRow}>
@@ -102,7 +106,7 @@ function LoginForm({ onRegister }) {
 
 // ---------------- Register ----------------
 function RegisterForm({ onLogin }) {
-  const { setMe } = useApp();
+  const { setMe, toast } = useApp();
   const [phone, setPhone] = useState('');
   const [found, setFound] = useState(null); // { phone, autoNumber }
   const [lookup, setLookup] = useState({ text: 'Enter your phone number to find your details', kind: '' });
@@ -141,8 +145,15 @@ function RegisterForm({ onLogin }) {
     if (password !== confirmPw) return setMsg({ text: 'Passwords do not match' });
     setBusy(true);
     try {
-      await sendOtp(found.phone);
-      setOtpOpen(true);
+      if (OTP_ENABLED) {
+        await sendOtp(found.phone);
+        setOtpOpen(true);
+      } else {
+        const profile = await registerWithoutOtp({ phone: found.phone, name, password });
+        toast('Welcome to Shishu Mandir ✓');
+        setMe(profile);
+        return;
+      }
     } catch (e) {
       setMsg({ text: e.message });
     }

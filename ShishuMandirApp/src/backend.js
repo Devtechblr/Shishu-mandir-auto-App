@@ -14,6 +14,7 @@
 //  from the phone number (drivers never see it).
 // =====================================================================
 import {
+  createUserWithEmailAndPassword,
   EmailAuthProvider,
   getAuth,
   linkWithCredential,
@@ -38,6 +39,13 @@ import {
   where,
 } from '@react-native-firebase/firestore';
 import { getDownloadURL, getStorage, putFile, ref } from '@react-native-firebase/storage';
+
+// ---------------------------------------------------------------
+// OTP SWITCH: false = register with phone + password only (no SMS).
+// Set to true once SMS OTP is connected (Firebase Blaze + Phone sign-in),
+// then also tighten firebase/firestore.rules (see the note there).
+// ---------------------------------------------------------------
+export const OTP_ENABLED = false;
 
 const auth = getAuth();
 const db = getFirestore();
@@ -168,6 +176,31 @@ export async function completeRegistration({ phone, code, name, password }) {
     registering = false;
     return await loadProfile();
   } catch (e) {
+    throw friendly(e);
+  }
+}
+
+// Registration without OTP: phone number must be on the trust's list
+export async function registerWithoutOtp({ phone, name, password }) {
+  try {
+    registering = true;
+    const ap = await getDoc(doc(db, 'approvedDrivers', phone));
+    if (!has(ap)) throw Object.assign(new Error(), { userMessage: 'This number is not registered with Shishu Mandir.' });
+    if (await isRegistered(phone)) throw Object.assign(new Error(), { userMessage: 'This number already has an account. Please login.' });
+    const cred = await createUserWithEmailAndPassword(auth, loginEmail(phone), password);
+    await setDoc(doc(db, 'drivers', cred.user.uid), {
+      name: name.trim(),
+      phone,
+      autoNumber: ap.data().autoNumber,
+      createdAt: serverTimestamp(),
+    });
+    await setDoc(doc(db, 'registeredPhones', phone), { uid: cred.user.uid });
+    registering = false;
+    return await loadProfile();
+  } catch (e) {
+    registering = false;
+    if (e?.code === 'auth/email-already-in-use') throw new Error('This number already has an account. Please login.');
+    if (e?.code === 'auth/operation-not-allowed') throw new Error('Sign-up is not switched on yet. Please contact the Shishu Mandir office.');
     throw friendly(e);
   }
 }
