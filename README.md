@@ -26,6 +26,22 @@ Only phone numbers on the trust's list can register. Open `data/approved-drivers
 
 Save it as CSV. No restart needed – the app reads the file each time.
 
+## Notifications (bell at the top)
+Drivers see a bell at the top of the app. A red number shows how many notifications are new. New notifications arrive on their own while the app is open (it checks every minute).
+
+They get:
+- a reminder when today's entry is not added yet
+- a welcome message, and a notice when an entry is saved, the password is changed or the profile is updated
+- **messages from the trust**
+
+To send a message to every driver, open `data/announcements.csv` in Excel and add one row:
+
+| date | title | message |
+|------|-------|---------|
+| 2026-12-20 | Holiday notice | The office will be closed on 25 December. |
+
+Save it as CSV. No restart needed. A row with a future date shows up on that day.
+
 ## Registration and OTP
 1. Driver types their phone number → the app finds their auto number (and name) from the trust's list.
 2. Driver enters name, password, confirm password → **Create Account** → an OTP is sent to their phone.

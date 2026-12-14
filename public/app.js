@@ -282,9 +282,120 @@ async function enterApp() {
   resetEntryForm();
   showPage("home");
   await refreshHome();
+  startNotifications();
 }
 
+// ---------- notifications (bell at the top) ----------
+const NOTIF_EVERY_MS = 60 * 1000;
+const notifIcons = { reminder: "⏰", entry: "✅", account: "👤", trust: "📢" };
+let notifTimer = null;
+let notifItems = [];
+let notifKnown = null; // ids already shown, so only new ones pop up
+
+function timeAgo(iso) {
+  if (!iso) return "Today";
+  const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return mins + " min ago";
+  if (mins < 24 * 60) return Math.round(mins / 60) + " hr ago";
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function setBadge(n) {
+  const b = $("#bellBadge");
+  b.hidden = !n;
+  b.textContent = n > 9 ? "9+" : n;
+  $("#bellBtn").setAttribute("aria-label", n ? `Notifications, ${n} new` : "Notifications");
+}
+
+function renderNotifications() {
+  const el = $("#notifList");
+  if (!notifItems.length) {
+    el.innerHTML = `<div class="empty"><svg viewBox="0 0 320 200"><use href="#evAutoArt" /></svg><p>No notifications yet</p></div>`;
+    return;
+  }
+  el.innerHTML = notifItems
+    .map(
+      (n) => `
+      <div class="notif ${n.unread ? "unread" : ""} ${esc(n.type)}">
+        <span class="notif-icon">${notifIcons[n.type] || "🔔"}</span>
+        <div class="notif-main">
+          <p class="notif-title">${esc(n.title)}</p>
+          ${n.body ? `<p class="notif-body">${esc(n.body)}</p>` : ""}
+          <p class="notif-time">${esc(timeAgo(n.createdAt))}</p>
+        </div>
+        ${n.unread ? '<span class="notif-dot"></span>' : ""}
+      </div>`
+    )
+    .join("");
+}
+
+function popUp(n) {
+  const bell = $("#bellBtn");
+  bell.classList.remove("ring");
+  void bell.offsetWidth; // restart the animation
+  bell.classList.add("ring");
+  if (n.type === "trust" || n.type === "reminder") toast("🔔 " + n.title); // your own actions already show their own message
+  if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+    try {
+      new Notification(n.title, { body: n.body || "", icon: "images/logo.png", tag: n.id });
+    } catch {}
+  }
+}
+
+async function loadNotifications() {
+  if (!token) return;
+  try {
+    const r = await api("/api/notifications?today=" + localDate());
+    const fresh = r.items.filter((n) => n.unread && notifKnown && !notifKnown.has(n.id));
+    notifItems = r.items;
+    notifKnown = new Set(r.items.map((n) => n.id));
+    setBadge(r.unread);
+    if ($("#notifDialog").open) renderNotifications();
+    if (fresh.length) popUp(fresh[0]);
+  } catch {}
+}
+
+function startNotifications() {
+  notifKnown = null; // the first load after login fills the list without popping up
+  clearInterval(notifTimer);
+  loadNotifications();
+  notifTimer = setInterval(loadNotifications, NOTIF_EVERY_MS);
+}
+
+function stopNotifications() {
+  clearInterval(notifTimer);
+  notifTimer = null;
+  notifItems = [];
+  setBadge(0);
+}
+
+document.addEventListener("visibilitychange", () => !document.hidden && token && loadNotifications());
+
+$("#bellBtn").addEventListener("click", async () => {
+  renderNotifications();
+  $("#notifAllow").hidden = !("Notification" in window) || Notification.permission !== "default";
+  $("#notifDialog").showModal();
+  if (notifItems.some((n) => n.unread)) {
+    try {
+      await api("/api/notifications/seen", { method: "POST", body: { today: localDate() } });
+    } catch {}
+    setBadge(0);
+  }
+});
+// when the list is closed, the ones just read stop looking new
+$("#notifDialog").addEventListener("close", () => {
+  notifItems = notifItems.map((n) => ({ ...n, unread: false }));
+});
+
+$("#notifAllowBtn").addEventListener("click", async () => {
+  const p = await Notification.requestPermission();
+  $("#notifAllow").hidden = true;
+  toast(p === "granted" ? "Notifications turned on ✓" : "Notifications are off");
+});
+
 function signOut() {
+  stopNotifications();
   token = null;
   me = null;
   localStorage.removeItem("smt_token");
@@ -401,6 +512,7 @@ entryForm.addEventListener("submit", async (e) => {
     resetEntryForm();
     me = await api("/api/me");
     await refreshHome();
+    loadNotifications();
   } catch (err) {
     busy(btn, false);
     setMsg(f, err.message);
@@ -544,6 +656,7 @@ $("#editForm").addEventListener("submit", async (e) => {
     renderProfile();
     f.closest("dialog").close();
     toast("Profile updated ✓");
+    loadNotifications();
   } catch (err) {
     setMsg(f, err.message);
   }
@@ -558,6 +671,7 @@ $("#passwordForm").addEventListener("submit", async (e) => {
     await api("/api/me/password", { method: "POST", body: { current: f.current.value, next: f.next.value } });
     f.closest("dialog").close();
     toast("Password changed ✓");
+    loadNotifications();
   } catch (err) {
     setMsg(f, err.message);
   }

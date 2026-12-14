@@ -22,6 +22,7 @@ fs.mkdirSync(UPLOADS, { recursive: true });
 let db = fs.existsSync(DB_FILE)
   ? JSON.parse(fs.readFileSync(DB_FILE, "utf8"))
   : { drivers: [], entries: [], sessions: {}, admin: null };
+db.notifications ||= []; // { id, driverId, type, title, body, createdAt }
 
 function save() {
   const tmp = DB_FILE + ".tmp";
@@ -181,6 +182,65 @@ function checkRegisterable(phone) {
   return { approved };
 }
 
+// ---------- notifications ----------
+// Messages from the trust to every driver: data/announcements.csv  (open in Excel)
+// columns: date (YYYY-MM-DD), title, message
+const ANNOUNCE_FILE = path.join(DATA, "announcements.csv");
+if (!fs.existsSync(ANNOUNCE_FILE)) fs.writeFileSync(ANNOUNCE_FILE, "date,title,message\r\n");
+
+function loadAnnouncements() {
+  const list = [];
+  const text = fs.readFileSync(ANNOUNCE_FILE, "utf8").replace(/^\uFEFF/, "");
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    const [date, title, body] = parseCsvLine(line);
+    if (!isDate(date) || !clean(title, 80)) continue; // skips the header row and bad rows
+    list.push({
+      id: "a-" + crypto.createHash("sha1").update(line).digest("hex").slice(0, 12),
+      type: "trust",
+      title: clean(title, 80),
+      body: clean(body, 500),
+      createdAt: new Date(date + "T08:00:00+05:30").toISOString(),
+    });
+  }
+  return list;
+}
+
+function notify(driverId, type, title, body) {
+  db.notifications.push({ id: newId(), driverId, type, title, body, createdAt: new Date().toISOString() });
+  // keep the newest 50 per driver
+  const mine = db.notifications.filter((n) => n.driverId === driverId);
+  if (mine.length > 50) {
+    const drop = new Set(mine.slice(0, mine.length - 50).map((n) => n.id));
+    db.notifications = db.notifications.filter((n) => !drop.has(n.id));
+  }
+}
+
+function notificationsFor(me, today) {
+  const since = me.createdAt; // trust messages from before the driver joined are skipped
+  const list = [
+    ...db.notifications.filter((n) => n.driverId === me.id),
+    ...loadAnnouncements().filter((a) => a.createdAt >= since.slice(0, 10)),
+  ]
+    .filter((n) => n.createdAt <= new Date().toISOString())
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 50);
+  const seenAt = me.notifSeenAt || "";
+  const items = list.map((n) => ({ id: n.id, type: n.type, title: n.title, body: n.body, createdAt: n.createdAt, unread: n.createdAt > seenAt }));
+  // reminder: today's entry not added yet
+  if (isDate(today) && !db.entries.some((e) => e.driverId === me.id && e.date === today)) {
+    items.unshift({
+      id: "remind-" + today,
+      type: "reminder",
+      title: "Add today's entry",
+      body: "You have not added today's kilometers and earnings yet. Add them before the day ends.",
+      createdAt: null,
+      unread: me.reminderSeen !== today,
+    });
+  }
+  return { items, unread: items.filter((n) => n.unread).length };
+}
+
 // ---------- OTP ----------
 const OTP_VALID_MS = 5 * 60 * 1000;
 const OTP_RESEND_MS = 30 * 1000;
@@ -266,6 +326,7 @@ async function api(req, res, url) {
       createdAt: new Date().toISOString(),
     };
     db.drivers.push(d);
+    notify(d.id, "account", "Welcome to Shishu Mandir Autos", `Hello ${name}! Your account for auto ${d.autoNumber} is ready. Add your kilometers and earnings every day.`);
     save();
     return send(res, 201, { token: createSession("driver", d.id), driver: publicDriver(d) });
   }
@@ -304,7 +365,9 @@ async function api(req, res, url) {
       const b = await readBody(req);
       const name = clean(b.name, 60);
       if (name.length < 2) return fail(res, 400, "Enter your full name");
+      const changed = me.name !== name;
       me.name = name; // auto number comes from the trust's records and can't be changed here
+      if (changed) notify(me.id, "account", "Profile updated", `Your name was changed to ${name}.`);
       save();
       return send(res, 200, publicDriver(me));
     }
@@ -314,6 +377,19 @@ async function api(req, res, url) {
       if (!checkPassword(b.current || "", me.password)) return fail(res, 400, "Current password is wrong");
       if (String(b.next || "").length < 6) return fail(res, 400, "New password must be at least 6 characters");
       me.password = hashPassword(b.next);
+      notify(me.id, "account", "Password changed", "Your password was changed. If you did not do this, contact the Shishu Mandir office at once.");
+      save();
+      return send(res, 200, { ok: true });
+    }
+
+    if (p === "/api/notifications" && m === "GET") {
+      return send(res, 200, notificationsFor(me, url.searchParams.get("today")));
+    }
+
+    if (p === "/api/notifications/seen" && m === "POST") {
+      const b = await readBody(req);
+      me.notifSeenAt = new Date().toISOString();
+      if (isDate(b.today)) me.reminderSeen = b.today;
       save();
       return send(res, 200, { ok: true });
     }
@@ -348,6 +424,7 @@ async function api(req, res, url) {
         createdAt: new Date().toISOString(),
       };
       db.entries.push(entry);
+      notify(me.id, "entry", "Entry saved", `${b.date}: ${entry.km} km, ₹${entry.earnings.toLocaleString("en-IN")} earned. Thank you!`);
       save();
       return send(res, 201, entry);
     }
