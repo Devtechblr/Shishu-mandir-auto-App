@@ -1,7 +1,8 @@
 # Shishu Mandir – Driver App
 
 This repo has:
-- `server.js` + `public/` – the server and the web version of the driver app
+- `public/` – the web version of the driver app, on Firebase: **https://shishu-mandir-app.web.app** (see FIREBASE-SETUP.md)
+- `server.js` – old local server; now only used to try the web pages on your PC (the data below is the old local data)
 - `ShishuMandirApp/` – the **React Native** Android & iOS app (see its README)
 - `admin-app-later/` – draft admin dashboard (not in use)
 

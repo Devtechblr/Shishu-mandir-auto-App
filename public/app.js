@@ -1,8 +1,9 @@
-// Shishu Mandir Autos - Driver app
+// Shishu Mandir Autos - Driver app (data in Firebase, same as the Android app)
+import * as fb from "./firebase-backend.js";
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-let token = localStorage.getItem("smt_token");
 let me = null;
 
 // ---------- helpers ----------
@@ -13,22 +14,7 @@ const localDate = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset
 const thisMonth = () => localDate().slice(0, 7);
 const prettyDate = (s) => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const prettyMonth = (m) => new Date(m + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-const photoUrl = (name) => `/uploads/${encodeURIComponent(name)}?t=${encodeURIComponent(token)}`;
 
-async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    method: opts.method || "GET",
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && token) {
-    signOut();
-    throw new Error("Please login again");
-  }
-  if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
-  return data;
-}
 
 function setMsg(form, text, ok = false) {
   const m = $(".msg", form);
@@ -113,9 +99,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
   if (!f.password.value) return setMsg(f, "Enter your password");
   busy(btn, true, "Logging in...");
   try {
-    const r = await api("/api/login", { method: "POST", body: { phone: f.phone.value, password: f.password.value } });
-    token = r.token;
-    localStorage.setItem("smt_token", token);
+    me = await fb.login(f.phone.value, f.password.value);
     f.reset();
     setMsg(f, "");
     await enterApp();
@@ -154,7 +138,7 @@ regForm.phone.addEventListener("input", async () => {
   if (!/^[6-9]\d{9}$/.test(phone)) return setLookup("Enter a valid 10-digit mobile number", "err");
   setLookup("Checking Shishu Mandir records...", "wait");
   try {
-    const r = await api("/api/register/lookup", { method: "POST", body: { phone } });
+    const r = await fb.lookupPhone(phone);
     if (regForm.phone.value !== phone) return; // number changed while checking
     foundPhone = phone;
     regForm.autoNumber.value = r.autoNumber || "—";
@@ -175,88 +159,17 @@ regForm.addEventListener("submit", async (e) => {
   if (f.name.value.trim().length < 2) return setMsg(f, "Enter your full name");
   if (f.password.value.length < 6) return setMsg(f, "Password must be at least 6 characters");
   if (f.password.value !== f.confirm.value) return setMsg(f, "Passwords do not match");
-  busy(regBtn, true, "Sending OTP...");
+  busy(regBtn, true, "Creating account...");
   try {
-    await sendOtp();
-    openOtp();
+    me = await fb.register({ phone: foundPhone, name: f.name.value, password: f.password.value });
+    f.reset();
+    resetRegister();
+    await enterApp();
+    toast("Welcome to Shishu Mandir Autos ✓");
   } catch (err) {
     setMsg(f, err.message);
   } finally {
     busy(regBtn, false);
-  }
-});
-
-// ---------- OTP ----------
-const otpDialog = $("#otpDialog");
-const otpForm = $("#otpForm");
-let resendTimer;
-
-async function sendOtp() {
-  const r = await api("/api/register/send-otp", { method: "POST", body: { phone: foundPhone } });
-  $("#testOtp").hidden = !r.testOtp;
-  if (r.testOtp) $("#testOtp").textContent = `Test mode (no SMS set up yet) – your OTP is ${r.testOtp}`;
-  startResendCountdown(r.resendIn || 30);
-}
-
-function startResendCountdown(sec) {
-  const b = $("#otpResend");
-  clearInterval(resendTimer);
-  b.disabled = true;
-  const tick = () => {
-    if (sec <= 0) {
-      clearInterval(resendTimer);
-      b.disabled = false;
-      b.textContent = "Resend OTP";
-    } else b.textContent = `Resend in ${sec--}s`;
-  };
-  tick();
-  resendTimer = setInterval(tick, 1000);
-}
-
-function openOtp() {
-  otpForm.reset();
-  setMsg(otpForm, "");
-  $("#otpPhone").textContent = "+91 " + foundPhone;
-  otpDialog.showModal();
-  otpForm.otp.focus();
-}
-
-otpForm.otp.addEventListener("input", () => (otpForm.otp.value = otpForm.otp.value.replace(/\D/g, "").slice(0, 6)));
-$("#otpCancel").addEventListener("click", () => otpDialog.close());
-otpDialog.addEventListener("close", () => clearInterval(resendTimer));
-
-$("#otpResend").addEventListener("click", async () => {
-  setMsg(otpForm, "");
-  try {
-    await sendOtp();
-    setMsg(otpForm, "New OTP sent", true);
-  } catch (err) {
-    setMsg(otpForm, err.message);
-  }
-});
-
-otpForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const code = otpForm.otp.value;
-  if (!/^\d{6}$/.test(code)) return setMsg(otpForm, "Enter the 6-digit OTP");
-  const btn = $("button[type=submit]", otpForm);
-  busy(btn, true, "Verifying...");
-  try {
-    const r = await api("/api/register", {
-      method: "POST",
-      body: { phone: foundPhone, otp: code, name: regForm.name.value, password: regForm.password.value },
-    });
-    otpDialog.close();
-    regForm.reset();
-    resetRegister();
-    token = r.token;
-    localStorage.setItem("smt_token", token);
-    await enterApp();
-    toast("Welcome to Shishu Mandir Autos ✓");
-  } catch (err) {
-    setMsg(otpForm, err.message);
-  } finally {
-    busy(btn, false);
   }
 });
 
@@ -276,7 +189,7 @@ $$("[data-page]").forEach((b) => b.addEventListener("click", (e) => (e.preventDe
 $("#avatarBtn").addEventListener("click", () => showPage("profile"));
 
 async function enterApp() {
-  me = await api("/api/me");
+  me ||= await fb.loadProfile();
   $("#avatarBtn").textContent = me.name.charAt(0).toUpperCase();
   showScreen("mainScreen");
   resetEntryForm();
@@ -344,9 +257,9 @@ function popUp(n) {
 }
 
 async function loadNotifications() {
-  if (!token) return;
+  if (!me) return;
   try {
-    const r = await api("/api/notifications?today=" + localDate());
+    const r = await fb.listNotifications(localDate());
     const fresh = r.items.filter((n) => n.unread && notifKnown && !notifKnown.has(n.id));
     notifItems = r.items;
     notifKnown = new Set(r.items.map((n) => n.id));
@@ -370,7 +283,7 @@ function stopNotifications() {
   setBadge(0);
 }
 
-document.addEventListener("visibilitychange", () => !document.hidden && token && loadNotifications());
+document.addEventListener("visibilitychange", () => !document.hidden && me && loadNotifications());
 
 $("#bellBtn").addEventListener("click", async () => {
   renderNotifications();
@@ -378,7 +291,7 @@ $("#bellBtn").addEventListener("click", async () => {
   $("#notifDialog").showModal();
   if (notifItems.some((n) => n.unread)) {
     try {
-      await api("/api/notifications/seen", { method: "POST", body: { today: localDate() } });
+      await fb.markNotificationsSeen(localDate());
     } catch {}
     setBadge(0);
   }
@@ -396,18 +309,14 @@ $("#notifAllowBtn").addEventListener("click", async () => {
 
 function signOut() {
   stopNotifications();
-  token = null;
   me = null;
-  localStorage.removeItem("smt_token");
+  fb.logout().catch(() => {});
   showScreen("authScreen");
   showTab("login");
 }
 
 $("#logoutBtn").addEventListener("click", async () => {
   if (!(await askConfirm("Logout?", "Do you want to logout from Shishu Mandir Autos?", "Logout", true))) return;
-  try {
-    await api("/api/logout", { method: "POST" });
-  } catch {}
   signOut();
 });
 
@@ -506,11 +415,12 @@ entryForm.addEventListener("submit", async (e) => {
   const btn = $("#entrySubmit");
   busy(btn, true, "Submitting...");
   try {
-    await api("/api/entries", { method: "POST", body: { date: f.date.value, km: Number(km), earnings: Number(earnings), photo: photoData } });
+    const photo = await (await fetch(photoData)).blob();
+    await fb.addEntry({ date: f.date.value, km: Math.round(Number(km) * 10) / 10, earnings: Math.round(Number(earnings) * 100) / 100, photo });
     toast("Entry submitted ✓");
     monthCache = {};
     resetEntryForm();
-    me = await api("/api/me");
+    me = await fb.loadProfile();
     await refreshHome();
     loadNotifications();
   } catch (err) {
@@ -526,7 +436,7 @@ homeMonth.max = thisMonth();
 homeMonth.addEventListener("change", () => refreshHome());
 
 async function getMonth(month) {
-  if (!monthCache[month]) monthCache[month] = (await api("/api/entries?month=" + month)).entries;
+  if (!monthCache[month]) monthCache[month] = (await fb.listEntries(month)).entries;
   return monthCache[month];
 }
 
@@ -562,8 +472,8 @@ function renderList(el, list, emptyText) {
   el.innerHTML = list
     .map(
       (e) => `
-      <button class="row" data-photo="${esc(e.photo)}" data-caption="${esc(prettyDate(e.date))} · ${esc(num(e.km))} km · ${esc(money(e.earnings))}">
-        <img class="thumb" src="${photoUrl(e.photo)}" alt="" loading="lazy" />
+      <button class="row" data-photo="${esc(e.photoPath)}" data-caption="${esc(prettyDate(e.date))} · ${esc(num(e.km))} km · ${esc(money(e.earnings))}">
+        <img class="thumb" data-path="${esc(e.photoPath)}" alt="" loading="lazy" />
         <div class="row-main">
           <p class="row-date">${esc(prettyDate(e.date))}</p>
           <p class="row-sub">${esc(num(e.km))} km</p>
@@ -572,15 +482,21 @@ function renderList(el, list, emptyText) {
       </button>`
     )
     .join("");
+  $("img[data-path]", el).forEach((img) =>
+    fb.photoUrl(img.dataset.path).then((url) => (img.src = url)).catch(() => {})
+  );
 }
 
 // tap a row -> view meter photo
 document.addEventListener("click", (e) => {
   const row = e.target.closest(".row[data-photo]");
   if (!row) return;
-  $("#photoBig").src = photoUrl(row.dataset.photo);
+  $("#photoBig").removeAttribute("src");
   $("#photoCaption").textContent = row.dataset.caption;
   $("#photoDialog").showModal();
+  fb.photoUrl(row.dataset.photo)
+    .then((url) => ($("#photoBig").src = url))
+    .catch(() => ($("#photoCaption").textContent = "Could not load the photo. Check your internet."));
 });
 
 // ---------- history ----------
@@ -600,7 +516,7 @@ $("#historyAll").addEventListener("click", () => {
 async function loadHistory() {
   const month = historyMonth.value;
   try {
-    const r = await api("/api/entries" + (month ? "?month=" + month : ""));
+    const r = await fb.listEntries(month || null);
     const label = month ? prettyMonth(month) : "All time";
     $("#historySummary").innerHTML = `
       <p class="sum-title">${esc(label)}</p>
@@ -651,7 +567,7 @@ $("#editForm").addEventListener("submit", async (e) => {
   const f = e.target;
   if (f.name.value.trim().length < 2) return setMsg(f, "Enter your full name");
   try {
-    me = await api("/api/me", { method: "PUT", body: { name: f.name.value } });
+    me = await fb.updateName(f.name.value);
     $("#avatarBtn").textContent = me.name.charAt(0).toUpperCase();
     renderProfile();
     f.closest("dialog").close();
@@ -668,7 +584,7 @@ $("#passwordForm").addEventListener("submit", async (e) => {
   if (f.next.value.length < 6) return setMsg(f, "New password must be at least 6 characters");
   if (f.next.value !== f.confirm.value) return setMsg(f, "New passwords do not match");
   try {
-    await api("/api/me/password", { method: "POST", body: { current: f.current.value, next: f.next.value } });
+    await fb.changePassword(f.current.value, f.next.value);
     f.closest("dialog").close();
     toast("Password changed ✓");
     loadNotifications();
@@ -679,13 +595,11 @@ $("#passwordForm").addEventListener("submit", async (e) => {
 
 // ---------- start ----------
 (async () => {
-  if (token) {
-    try {
-      await enterApp();
-      return;
-    } catch {
-      signOut();
-    }
+  try {
+    me = await fb.firstSession();
+    if (me) return await enterApp();
+  } catch {
+    me = null;
   }
   showScreen("authScreen");
 })();

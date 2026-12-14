@@ -31,6 +31,13 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    // Messages from the trust to every driver (bell). Added by the trust in the Firebase console:
+    // fields  date (string "YYYY-MM-DD"), title (string), message (string)
+    match /announcements/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // Which numbers already have an account (so the app can say "please login")
     match /registeredPhones/{phone} {
       allow get: if true;
@@ -52,11 +59,28 @@ service cloud.firestore {
         && request.resource.data.autoNumber == approved(request.resource.data.phone).autoNumber
         && validName(request.resource.data.name)
         && request.resource.data.createdAt == request.time;
+      // the driver can change their name, and mark notifications as read
       allow update: if signedIn()
         && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
-        && validName(request.resource.data.name);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'notifSeenAt', 'reminderSeen'])
+        && validName(request.resource.data.name)
+        && (!('notifSeenAt' in request.resource.data) || request.resource.data.notifSeenAt is timestamp)
+        && (!('reminderSeen' in request.resource.data)
+            || (request.resource.data.reminderSeen is string && request.resource.data.reminderSeen.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
       allow list, delete: if false;
+
+      // Notifications (bell): the driver's app writes its own (welcome, entry saved, ...)
+      match /notifications/{id} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['type', 'title', 'body', 'createdAt'])
+          && request.resource.data.type in ['account', 'entry']
+          && request.resource.data.title is string && request.resource.data.title.size() <= 80
+          && request.resource.data.body is string && request.resource.data.body.size() <= 500
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
 
       // Daily entries: one per date, cannot be changed or deleted after submitting
       match /entries/{date} {

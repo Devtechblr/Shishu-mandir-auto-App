@@ -55,6 +55,17 @@ See `ShishuMandirApp/README.md` (build from a short folder like `C:\sm`).
 Firebase console → Firestore → `drivers` → each driver → `entries`; photos in Storage → `meterPhotos`.
 (An admin dashboard can be built on top of this later.)
 
-## Note about the old PC server
-`server.js` + `public/` (web version) still use the old local server and are **not** connected to Firebase.
-The phone app no longer needs them.
+## Web app (Firebase Hosting)
+The web version in `public/` uses the same Firebase data as the phone app and is live at
+**https://shishu-mandir-app.web.app**.
+
+- Web config: `public/firebase-config.js` (git-ignored). To make it on a new computer, copy
+  `public/firebase-config.example.js` and fill it in from `firebase apps:sdkconfig WEB --project shishu-mandir-app`.
+- Publish changes: `firebase deploy --only hosting` (rules: `firebase deploy --only firestore:rules,storage`).
+- Try it on your PC first: `node server.js` and open http://localhost:5173 (it only serves the pages; the data is in Firebase).
+
+## Notifications (bell)
+- Each driver's own notices (welcome, entry saved, password / profile changed): Firestore → `drivers/{id}/notifications`.
+- **Messages from the trust to every driver:** Firestore → collection `announcements` → Add document (auto ID) with fields
+  `date` (string, e.g. `2026-12-20`), `title` (string), `message` (string). It shows on that date.
+- A reminder shows by itself when today's entry is not added yet.
