@@ -8,7 +8,7 @@
 //    drivers/{uid}                      { name, phone, autoNumber, createdAt, notifSeenAt?, reminderSeen? }
 //    drivers/{uid}/entries/{date}       { date, km, earnings, photoPath, createdAt }
 //    drivers/{uid}/notifications/{id}   { type, title, body, createdAt }
-//    announcements/{id}                 { date: "YYYY-MM-DD", title, message } – trust's messages (Firebase console)
+//    announcements/{id}                 { date: "YYYY-MM-DD", title, message, sentBy?, createdAt? } – trust messages (admin panel → Driver Notifications)
 //  Storage:
 //    meterPhotos/{uid}/{date}.jpg
 // =====================================================================
@@ -258,9 +258,18 @@ export async function listNotifications(today) {
     const list = [
       ...mine.docs.map((d) => ({ id: d.id, ...d.data(), at: d.data().createdAt?.toMillis?.() ?? now })),
       ...trust.docs
-        .map((d) => ({ id: "a-" + d.id, type: "trust", title: d.data().title, body: d.data().message || "", date: d.data().date }))
+        .map((d) => ({
+          id: "a-" + d.id,
+          type: "trust",
+          title: d.data().title,
+          body: d.data().message || "",
+          date: d.data().date,
+          sentAt: d.data().createdAt?.toMillis?.() || 0,
+        }))
         .filter((a) => /^\d{4}-\d{2}-\d{2}$/.test(a.date || "") && a.title && a.date >= joined)
-        .map((a) => ({ ...a, at: new Date(a.date + "T08:00:00+05:30").getTime() })),
+        // shown from 8 AM on its date; one sent from the admin panel later that day counts from when it was sent,
+        // so it still arrives as new
+        .map(({ sentAt, ...a }) => ({ ...a, at: Math.max(new Date(a.date + "T08:00:00+05:30").getTime(), sentAt) })),
     ]
       .filter((n) => n.at <= now)
       .sort((a, b) => b.at - a.at)
