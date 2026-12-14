@@ -37,6 +37,21 @@ service cloud.firestore {
     function isSuper() {
       return isAdmin() && adminDoc().role == 'super-admin';
     }
+    // Registration Admin: takes new lady drivers through the application steps
+    function isRegAdmin() {
+      return isAdmin() && adminDoc().role == 'registration-admin';
+    }
+    function canRegister() {
+      return isSuper() || isRegAdmin();
+    }
+    // the application that registered this driver, after the current write
+    function completedApplication(phone) {
+      return request.resource.data.keys().hasAll(['applicationId', 'registrationNumber'])
+        && getAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.status == 'Completed'
+        && getAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.phone == phone
+        && getAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.registrationNumber
+          == request.resource.data.registrationNumber;
+    }
     function onlyChanges(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
@@ -46,7 +61,9 @@ service cloud.firestore {
     match /approvedDrivers/{phone} {
       allow get: if true;
       allow list: if isAdmin();
-      allow create, update: if isSuper()
+      allow create, update: if (isSuper()
+          || (isRegAdmin()
+            && getAfter(/databases/$(database)/documents/driverRecords/$(phone)).data.registrationNumber is string))
         && phone.matches('^[6-9][0-9]{9}$')
         && request.resource.data.keys().hasOnly(['autoNumber', 'name'])
         && request.resource.data.autoNumber is string;
@@ -136,7 +153,7 @@ service cloud.firestore {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
       // the Super Admin creates Admins; the very first Super Admin sets themself up once
-      allow create: if (isSuper() && request.resource.data.role == 'admin')
+      allow create: if (isSuper() && request.resource.data.role in ['admin', 'registration-admin'])
         || (signedIn()
           && request.auth.uid == uid
           && request.resource.data.role == 'super-admin'
@@ -156,8 +173,11 @@ service cloud.firestore {
           && signedIn()
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.keys().hasOnly(['uid', 'createdAt']))
-        || (id != 'owner' && isSuper());
-      allow update: if id != 'owner' && isSuper();
+        || (id == 'counters' && canRegister() && request.resource.data.registrationSeq == 1)
+        || (id != 'owner' && id != 'counters' && isSuper());
+      allow update: if (id == 'counters' && canRegister()
+          && request.resource.data.registrationSeq == resource.data.registrationSeq + 1)
+        || (id != 'owner' && id != 'counters' && isSuper());
       allow delete: if false;
     }
 
@@ -165,6 +185,7 @@ service cloud.firestore {
     match /driverRecords/{phone} {
       allow read: if isAdmin();
       allow create: if isSuper()
+        || (isRegAdmin() && completedApplication(phone))
         || (isAdmin() && exists(/databases/$(database)/documents/registeredPhones/$(phone)));
       allow update: if isSuper()
         || (isAdmin() && onlyChanges(['status', 'lastUpdated', 'absenceDate', 'absenceReason']));
@@ -187,6 +208,21 @@ service cloud.firestore {
           && resource.data.status == 'Draft'
           && request.resource.data.status == 'Pending Approval'
           && onlyChanges(['status', 'submittedDate']));
+      allow delete: if false;
+    }
+
+    // New lady driver applications (steps 1-6). Closed applications cannot be changed.
+    match /applications/{id} {
+      allow read: if isAdmin();
+      allow create: if canRegister()
+        && request.resource.data.createdById == request.auth.uid
+        && request.resource.data.status == 'In Progress'
+        && request.resource.data.stage == 'application'
+        && request.resource.data.phone.matches('^[6-9][0-9]{9}$');
+      allow update: if canRegister()
+        && resource.data.status == 'In Progress'
+        && request.resource.data.phone == resource.data.phone
+        && request.resource.data.createdById == resource.data.createdById;
       allow delete: if false;
     }
 
