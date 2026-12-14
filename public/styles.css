@@ -427,3 +427,30 @@ button, a, input, label { -webkit-tap-highlight-color: transparent; }
 .app, .bottom-nav, .sheet { max-width: 480px; }
 @media (min-width: 421px) { .bottom-nav { border-left: 0; border-right: 0; } }
 @media (min-width: 481px) { .bottom-nav { border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
+
+/* The auto picture follows the screen height too, so the form stays in view */
+.ev-auto { width: min(80%, 56vh); }
+@media (max-height: 640px) { .ev-auto { width: min(62%, 46vh); } }
+
+/* Small phones: long placeholders fit in the box */
+@media (max-width: 360px) {
+  .input-wrap input::placeholder { font-size: 14px; }
+}
+
+/* Landscape phones (very short screens) */
+@media (max-height: 480px) {
+  .hero { padding: calc(12px + env(safe-area-inset-top)) 16px 4px; }
+  .hero-bg { bottom: 40px; border-radius: 0 0 28px 28px; }
+  .logo-box:not(.small) { width: 46px; height: 46px; margin-bottom: 6px; border-radius: 14px; padding: 3px; }
+  .brand { font-size: 20px; }
+  .tagline { font-size: 12px; margin-top: 2px; }
+  .ev-auto { width: min(50%, 40vh); margin-top: 4px; }
+  .tabs { margin-bottom: 14px; }
+  .top-bar { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 44px; }
+  .bottom-nav { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .nav-item { flex-direction: row; gap: 6px; font-size: 12px; }
+  .nav-item svg { width: 19px; height: 19px; }
+  #mainScreen { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .sheet { max-height: 94vh; padding-top: 16px; gap: 10px; }
+}
