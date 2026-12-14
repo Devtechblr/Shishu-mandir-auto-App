@@ -482,7 +482,7 @@ function renderList(el, list, emptyText) {
       </button>`
     )
     .join("");
-  $("img[data-path]", el).forEach((img) =>
+  $$("img[data-path]", el).forEach((img) =>
     fb.photoUrl(img.dataset.path).then((url) => (img.src = url)).catch(() => {})
   );
 }

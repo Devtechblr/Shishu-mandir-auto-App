@@ -24,18 +24,40 @@ service cloud.firestore {
       return n is string && n.size() >= 2 && n.size() <= 60;
     }
 
-    // Trust's list of drivers. Added only by the trust in the Firebase console.
-    // The app may look up ONE number at a time (registration screen), never list them all.
+    // ---------- admin panel (Shishu_Mandir_Auto) ----------
+    // admins/{uid} { role: 'admin' | 'super-admin', status: 'Active' | 'Inactive', ... }
+    function adminDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && adminDoc().status == 'Active';
+    }
+    function isSuper() {
+      return isAdmin() && adminDoc().role == 'super-admin';
+    }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // Trust's list of drivers. Added by the Super Admin (approving a driver in the admin panel)
+    // or in the Firebase console. The app may look up ONE number at a time, never list them all.
     match /approvedDrivers/{phone} {
       allow get: if true;
-      allow list, create, update, delete: if false;
+      allow list: if isAdmin();
+      allow create, update: if isSuper()
+        && phone.matches('^[6-9][0-9]{9}$')
+        && request.resource.data.keys().hasOnly(['autoNumber', 'name'])
+        && request.resource.data.autoNumber is string;
+      allow delete: if false;
     }
 
     // Messages from the trust to every driver (bell). Added by the trust in the Firebase console:
     // fields  date (string "YYYY-MM-DD"), title (string), message (string)
     match /announcements/{id} {
       allow read: if signedIn();
-      allow write: if false;
+      allow write: if isSuper();
     }
 
     // Which numbers already have an account (so the app can say "please login")
@@ -45,12 +67,14 @@ service cloud.firestore {
         && ownsPhone(phone)
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid;
-      allow list, update, delete: if false;
+      allow list: if isAdmin();
+      allow update, delete: if false;
     }
 
     // Driver profile: only the driver can read it; only the name can change
     match /drivers/{uid} {
-      allow get: if signedIn() && request.auth.uid == uid;
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
       allow create: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'phone', 'autoNumber', 'createdAt'])
@@ -67,7 +91,7 @@ service cloud.firestore {
         && (!('notifSeenAt' in request.resource.data) || request.resource.data.notifSeenAt is timestamp)
         && (!('reminderSeen' in request.resource.data)
             || (request.resource.data.reminderSeen is string && request.resource.data.reminderSeen.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
-      allow list, delete: if false;
+      allow delete: if false;
 
       // Notifications (bell): the driver's app writes its own (welcome, entry saved, ...)
       match /notifications/{id} {
@@ -84,7 +108,7 @@ service cloud.firestore {
 
       // Daily entries: one per date, cannot be changed or deleted after submitting
       match /entries/{date} {
-        allow read: if signedIn() && request.auth.uid == uid;
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
         allow create: if signedIn()
           && request.auth.uid == uid
           && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -98,6 +122,89 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
+    }
+
+    // Every driver's daily entries, read together by the admin panel (collection group query)
+    match /{path=**}/entries/{date} {
+      allow read: if isAdmin();
+    }
+
+    // ================= admin panel =================
+
+    // Admin & Super Admin accounts
+    match /admins/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      // the Super Admin creates Admins; the very first Super Admin sets themself up once
+      allow create: if (isSuper() && request.resource.data.role == 'admin')
+        || (signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.role == 'super-admin'
+          && request.resource.data.status == 'Active'
+          && !exists(/databases/$(database)/documents/settings/owner)
+          && getAfter(/databases/$(database)/documents/settings/owner).data.uid == uid);
+      allow update: if (isSuper() && request.resource.data.role == resource.data.role)
+        || (signedIn() && request.auth.uid == uid && onlyChanges(['lastActive']));
+      allow delete: if false;
+    }
+
+    // settings/owner: who the first Super Admin is (written once)   settings/org: organization e-mail
+    match /settings/{id} {
+      allow get: if id == 'owner' || isAdmin();
+      allow list: if isAdmin();
+      allow create: if (id == 'owner'
+          && signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt']))
+        || (id != 'owner' && isSuper());
+      allow update: if id != 'owner' && isSuper();
+      allow delete: if false;
+    }
+
+    // Full driver profiles kept by the trust (phone number = document id)
+    match /driverRecords/{phone} {
+      allow read: if isAdmin();
+      allow create: if isSuper()
+        || (isAdmin() && exists(/databases/$(database)/documents/registeredPhones/$(phone)));
+      allow update: if isSuper()
+        || (isAdmin() && onlyChanges(['status', 'lastUpdated', 'absenceDate', 'absenceReason']));
+      allow delete: if false;
+    }
+
+    // Uploaded driver documents (Aadhaar, licence, RC, photo)
+    match /driverFiles/{phone} {
+      allow read, create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // Driver registrations and profile changes waiting for the Super Admin
+    match /approvalRequests/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.submittedById == request.auth.uid;
+      allow update: if isSuper()
+        || (isAdmin()
+          && resource.data.submittedById == request.auth.uid
+          && resource.data.status == 'Draft'
+          && request.resource.data.status == 'Pending Approval'
+          && onlyChanges(['status', 'submittedDate']));
+      allow delete: if false;
+    }
+
+    match /hubs/{id} {
+      allow read, create: if isAdmin();
+      allow update: if isSuper();
+      allow delete: if false;
+    }
+
+    match /activityLogs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.actorId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /emailChanges/{id} {
+      allow read: if isAdmin();
+      allow write: if isSuper();
     }
   }
 }

@@ -8,8 +8,10 @@ service firebase.storage {
 
     // meterPhotos/{driver uid}/{YYYY-MM-DD}.jpg
     match /meterPhotos/{uid}/{fileName} {
-      // only the driver can see their own photos (the trust sees them in the Firebase console)
-      allow read: if request.auth != null && request.auth.uid == uid;
+      // the driver sees their own photos; active admins of the admin panel see all of them
+      allow read: if request.auth != null
+        && (request.auth.uid == uid
+          || firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.status == 'Active');
 
       // the driver can upload (or re-try an upload) for a date until that day's entry is submitted
       allow create, update: if request.auth != null
