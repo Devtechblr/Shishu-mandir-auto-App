@@ -161,7 +161,9 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/settings/owner)
           && getAfter(/databases/$(database)/documents/settings/owner).data.uid == uid);
       allow update: if (isSuper() && request.resource.data.role == resource.data.role)
-        || (signedIn() && request.auth.uid == uid && onlyChanges(['lastActive']));
+        // every admin may change their own name and phone from the Profile page
+        || (signedIn() && request.auth.uid == uid && onlyChanges(['lastActive', 'name', 'phone'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 1);
       allow delete: if false;
     }
 
