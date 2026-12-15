@@ -554,10 +554,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     showToast({ type: 'info', title: 'Signed out', message: 'Your session has been ended safely.' });
   };
 
+  // Firebase sends the mail only if this exact address has a login; for safety it never says which
   const resetPassword = async (email: string) => {
+    const address = email.trim().toLowerCase();
     try {
-      await sendPasswordResetEmail(auth, email.trim());
-    } catch (e) {
+      // after choosing a new password, the "Continue" button brings the person back to this sign-in page
+      await sendPasswordResetEmail(auth, address, { url: window.location.origin + '/' });
+    } catch (e: any) {
+      if (e?.code === 'auth/unauthorized-continue-uri' || e?.code === 'auth/invalid-continue-uri') {
+        try {
+          await sendPasswordResetEmail(auth, address);
+          return;
+        } catch (e2) {
+          throw new Error(friendly(e2));
+        }
+      }
       throw new Error(friendly(e));
     }
   };

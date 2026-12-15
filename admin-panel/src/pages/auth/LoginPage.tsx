@@ -19,6 +19,8 @@ export const LoginPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [forgotOpen, setForgotOpen] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetSentTo, setResetSentTo] = useState('');
   // First-time setup: shown only while no Super Admin exists yet
   const [setupMode, setSetupMode] = useState(false);
   const [name, setName] = useState('');
@@ -56,13 +58,16 @@ export const LoginPage: React.FC = () => {
   };
 
   const sendReset = async () => {
-    if (!email) return setError('Type your e-mail above first.');
+    if (!email.trim()) return setError('Type your e-mail above first.');
+    setError('');
+    setResetBusy(true);
     try {
       await resetPassword(email);
-      setForgotOpen(false);
-      showToast({ type: 'info', title: 'Reset link sent', message: `If ${email} has an account, a reset link is on its way.` });
+      setResetSentTo(email.trim().toLowerCase());
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setResetBusy(false);
     }
   };
 
@@ -224,7 +229,10 @@ export const LoginPage: React.FC = () => {
                 <div className="flex justify-end">
                   <button
                     type="button"
-                    onClick={() => setForgotOpen(!forgotOpen)}
+                    onClick={() => {
+                      setForgotOpen(!forgotOpen);
+                      setResetSentTo('');
+                    }}
                     className="text-[13px] font-semibold text-[#0D642F] hover:underline cursor-pointer"
                   >
                     Forgot password?
@@ -233,12 +241,31 @@ export const LoginPage: React.FC = () => {
               )}
 
               {forgotOpen && !setupMode && (
-                <div className="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
-                  A reset link will be e-mailed to <strong>{email || 'the e-mail entered above'}</strong>.{' '}
-                  <button type="button" onClick={sendReset} className="font-bold underline cursor-pointer">
-                    Send link
-                  </button>
-                </div>
+                resetSentTo ? (
+                  <div role="status" className="space-y-1.5 rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900">
+                    <p>
+                      If <strong>{resetSentTo}</strong> is the e-mail of an account here, a reset link has been sent to it.
+                    </p>
+                    <p>
+                      It comes from <strong>noreply@shishu-mandir-app.firebaseapp.com</strong> within a few minutes.{' '}
+                      <strong>Check the Spam and Promotions folders too.</strong>
+                    </p>
+                    <p>
+                      No e-mail? Check the address is exactly the one your account was made with, or ask the Super Admin to
+                      set a new password for you.{' '}
+                      <button type="button" onClick={sendReset} disabled={resetBusy} className="font-bold underline cursor-pointer disabled:opacity-60">
+                        {resetBusy ? 'Sending…' : 'Send again'}
+                      </button>
+                    </p>
+                  </div>
+                ) : (
+                  <div className="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+                    A reset link will be e-mailed to <strong>{email.trim() || 'the e-mail entered above'}</strong>.{' '}
+                    <button type="button" onClick={sendReset} disabled={resetBusy} className="font-bold underline cursor-pointer disabled:opacity-60">
+                      {resetBusy ? 'Sending…' : 'Send link'}
+                    </button>
+                  </div>
+                )
               )}
 
               {error && (
