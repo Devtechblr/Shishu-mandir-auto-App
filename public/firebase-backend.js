@@ -112,6 +112,8 @@ export async function loadProfile() {
       autoNumber: d.autoNumber || "",
       createdAt: toIso(d.createdAt) || new Date().toISOString(),
       totals: all.totals,
+      // every entry (newest first): the app shows months and history from this without asking again
+      entries: all.entries,
       notifSeenAt: d.notifSeenAt?.toMillis ? d.notifSeenAt.toMillis() : 0,
       reminderSeen: d.reminderSeen || "",
     };
@@ -245,11 +247,13 @@ export async function listNotifications(today) {
   const uid = auth.currentUser?.uid;
   if (!uid) return { items: [], unread: 0 };
   try {
-    const [profile, mine, trust, todayEntry] = await Promise.all([
+    const [profile, mine, trust, todayEntry, direct] = await Promise.all([
       getDoc(doc(db, "drivers", uid)),
       getDocs(query(collection(db, "drivers", uid, "notifications"), orderBy("createdAt", "desc"), limit(50))),
       getDocs(query(collection(db, "announcements"), orderBy("date", "desc"), limit(30))),
       getDoc(doc(db, "drivers", uid, "entries", today)),
+      // messages the office sent to this driver only (sorted below; no extra index needed)
+      getDocs(query(collection(db, "driverMessages"), where("toUid", "==", uid), limit(100))).catch(() => ({ docs: [] })),
     ]);
     const p = profile.data() || {};
     const seenAt = p.notifSeenAt?.toMillis ? p.notifSeenAt.toMillis() : 0;
@@ -261,6 +265,7 @@ export async function listNotifications(today) {
         .map((d) => ({
           id: "a-" + d.id,
           type: "trust",
+          kind: d.data().kind || "general",
           title: d.data().title,
           body: d.data().message || "",
           date: d.data().date,
@@ -270,6 +275,14 @@ export async function listNotifications(today) {
         // shown from 8 AM on its date; one sent from the admin panel later that day counts from when it was sent,
         // so it still arrives as new
         .map(({ sentAt, ...a }) => ({ ...a, at: Math.max(new Date(a.date + "T08:00:00+05:30").getTime(), sentAt) })),
+      ...direct.docs.map((d) => ({
+        id: "m-" + d.id,
+        type: "message",
+        kind: d.data().kind || "general",
+        title: d.data().title,
+        body: d.data().message || "",
+        at: d.data().createdAt?.toMillis?.() ?? now,
+      })),
     ]
       .filter((n) => n.at <= now)
       .sort((a, b) => b.at - a.at)
@@ -277,6 +290,7 @@ export async function listNotifications(today) {
     const items = list.map((n) => ({
       id: n.id,
       type: n.type,
+      kind: n.kind || "",
       title: String(n.title || ""),
       body: String(n.body || ""),
       createdAt: new Date(n.at).toISOString(),

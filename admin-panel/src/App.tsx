@@ -1,3 +1,4 @@
+import React, { lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { ToastContainer } from './components/ToastContainer';
@@ -6,23 +7,24 @@ import { DashboardLayout } from './layouts/DashboardLayout';
 
 import { LoginPage } from './pages/auth/LoginPage';
 
-import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+// Each screen downloads only when it is first opened (faster first load)
+const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType<any>>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
 
-import { SuperAdminDashboardPage } from './pages/super-admin/SuperAdminDashboardPage';
-import { StatusOverviewPage } from './pages/super-admin/StatusOverviewPage';
-import { DriverNotificationsPage } from './pages/super-admin/DriverNotificationsPage';
-import { AdminManagementPage } from './pages/super-admin/AdminManagementPage';
-
-import { DriverManagementPage } from './pages/shared/DriverManagementPage';
-import { FilteredDriversPage } from './pages/shared/FilteredDriversPage';
-import { DriverReportPage } from './pages/shared/DriverReportPage';
-import { ReportsPage } from './pages/shared/ReportsPage';
-import { ProfilePage } from './pages/shared/ProfilePage';
-
-import { RegistrationDashboardPage } from './pages/registration/RegistrationDashboardPage';
-import { NewApplicationPage } from './pages/registration/NewApplicationPage';
-import { ApplicationsPage } from './pages/registration/ApplicationsPage';
-import { ApplicationDetailPage } from './pages/registration/ApplicationDetailPage';
+const AdminDashboardPage = page(() => import('./pages/admin/AdminDashboardPage'), 'AdminDashboardPage');
+const SuperAdminDashboardPage = page(() => import('./pages/super-admin/SuperAdminDashboardPage'), 'SuperAdminDashboardPage');
+const StatusOverviewPage = page(() => import('./pages/super-admin/StatusOverviewPage'), 'StatusOverviewPage');
+const AdminManagementPage = page(() => import('./pages/super-admin/AdminManagementPage'), 'AdminManagementPage');
+const NotificationsPage = page(() => import('./pages/shared/NotificationsPage'), 'NotificationsPage');
+const DriverManagementPage = page(() => import('./pages/shared/DriverManagementPage'), 'DriverManagementPage');
+const FilteredDriversPage = page(() => import('./pages/shared/FilteredDriversPage'), 'FilteredDriversPage');
+const DriverReportPage = page(() => import('./pages/shared/DriverReportPage'), 'DriverReportPage');
+const ReportsPage = page(() => import('./pages/shared/ReportsPage'), 'ReportsPage');
+const ProfilePage = page(() => import('./pages/shared/ProfilePage'), 'ProfilePage');
+const RegistrationDashboardPage = page(() => import('./pages/registration/RegistrationDashboardPage'), 'RegistrationDashboardPage');
+const NewApplicationPage = page(() => import('./pages/registration/NewApplicationPage'), 'NewApplicationPage');
+const ApplicationsPage = page(() => import('./pages/registration/ApplicationsPage'), 'ApplicationsPage');
+const ApplicationDetailPage = page(() => import('./pages/registration/ApplicationDetailPage'), 'ApplicationDetailPage');
 
 export function App() {
   return (
@@ -80,6 +82,7 @@ export function App() {
             <Route path="approvals" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="hubs" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
 
@@ -106,7 +109,7 @@ export function App() {
             {/* km and earnings are in Reports now */}
             <Route path="analytics/*" element={<Navigate to="/super-admin/reports" replace />} />
             <Route path="status" element={<StatusOverviewPage />} />
-            <Route path="notifications" element={<DriverNotificationsPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="applications" element={<ApplicationsPage basePath="/super-admin" canCreate />} />
             <Route path="applications/new" element={<NewApplicationPage basePath="/super-admin" />} />
             <Route path="applications/:id" element={<ApplicationDetailPage basePath="/super-admin" canAct />} />

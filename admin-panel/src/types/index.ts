@@ -19,6 +19,10 @@ export interface DriverDocument {
 
 export interface Driver {
   id: string;
+  /** the driver app account (empty if not registered in the app) */
+  appUid?: string;
+  /** when the driver last opened the notifications in the app (ms, 0 = never) */
+  notifSeenAt?: number;
   fullName: string;
   dateOfBirth: string;
   gender: string;
@@ -257,5 +261,23 @@ export interface Announcement {
   message: string;
   sentBy: string;
   /** ISO time it was sent (empty for old ones added in the Firebase console) */
+  sentAt: string;
+  /** general, meeting, holiday, training, documents, urgent */
+  kind: string;
+  sentById?: string;
+}
+
+/** A message to one driver (shown only in that driver's app) */
+export interface DriverMessage {
+  id: string;
+  toUid: string;
+  toPhone: string;
+  toName: string;
+  kind: string;
+  title: string;
+  message: string;
+  sentBy: string;
+  sentById: string;
+  /** ISO time */
   sentAt: string;
 }

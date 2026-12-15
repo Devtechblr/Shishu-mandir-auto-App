@@ -1,7 +1,8 @@
-import * as XLSX from 'xlsx';
 import { Driver } from '../types';
 
-export function exportDriversToExcel(drivers: Driver[], fileName = 'shishu-mandir-drivers.xlsx') {
+// the Excel library downloads only when someone exports
+export async function exportDriversToExcel(drivers: Driver[], fileName = 'shishu-mandir-drivers.xlsx') {
+  const XLSX = await import('xlsx');
   const rows = drivers.map((d) => ({
     'Driver ID': d.id,
     'Full Name': d.fullName,

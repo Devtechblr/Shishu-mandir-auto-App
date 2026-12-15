@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { PageSkeleton } from '../components/Skeleton';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -27,7 +28,7 @@ interface DashboardLayoutProps {
 }
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
-  const { session, logout, applications, drivers, dailyEntries } = useApp();
+  const { session, logout, applications, drivers, dailyEntries, loaded } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -69,6 +70,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
       badge: notReportedToday > 0 ? notReportedToday : undefined,
     },
     { label: 'Driver Management', to: '/admin/drivers', icon: Users },
+    { label: 'Notifications', to: '/admin/notifications', icon: BellRing },
     { label: 'Reports & Downloads', to: '/admin/reports', icon: FileSpreadsheet },
     { label: 'Profile', to: '/admin/profile', icon: UserCircle },
   ];
@@ -82,7 +84,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
       icon: ListChecks,
       badge: openApplications > 0 ? openApplications : undefined,
     },
-    { label: 'Driver Notifications', to: '/super-admin/notifications', icon: BellRing },
+    { label: 'Notifications', to: '/super-admin/notifications', icon: BellRing },
     { label: 'Reports', to: '/super-admin/reports', icon: BarChart3 },
     { label: 'Admin Accounts', to: '/super-admin/admins', icon: UserCog },
     { label: 'Profile', to: '/super-admin/profile', icon: UserCircle },
@@ -393,7 +395,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
 
         {/* Page Body */}
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0">
-          <Outlet />
+          {/* grey placeholders until the first data arrives, so numbers never flash 0 */}
+          {loaded.drivers && loaded.entries && loaded.applications ? (
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
+          ) : (
+            <PageSkeleton />
+          )}
         </main>
       </div>
     </div>

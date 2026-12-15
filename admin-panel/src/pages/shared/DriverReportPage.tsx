@@ -1,7 +1,6 @@
 // One driver's report: day by day (with meter photos), month by month, and year by year.
 import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import * as XLSX from 'xlsx';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -166,7 +165,9 @@ export const DriverReportPage: React.FC<{ basePath: string }> = ({ basePath }) =
     { label: 'Average per day', value: inr(avg), icon: TrendingUp },
   ];
 
-  const download = () => {
+  const download = async () => {
+    // the Excel library downloads only when it is needed
+    const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
     let rows: Record<string, string | number>[] = [];
     if ('rows' in view && view.rows)

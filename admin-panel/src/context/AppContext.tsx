@@ -44,12 +44,12 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { auth, db, functions, isPhone, normalizePhone, withSecondaryApp } from '../lib/firebase';
-import { httpsCallable } from 'firebase/functions';
+import { auth, callFunction, db, isPhone, normalizePhone, withSecondaryApp } from '../lib/firebase';
 import { formatRegistrationNumber, nextStage, stepByKey } from '../lib/applicationSteps';
 import {
   ActivityLog,
   Announcement,
+  DriverMessage,
   AdminAccount,
   ApplicationStepKey,
   ApprovalRequest,
@@ -127,8 +127,14 @@ interface AppContextType {
   dailyEntries: { driverId: string; date: string; km: number; earnings: number; photoPath: string; savedAt: string }[];
   /** messages to all drivers, shown in the driver app's bell (newest first) */
   announcements: Announcement[];
-  sendAnnouncement: (a: { title: string; message: string; date: string }) => Promise<void>;
+  sendAnnouncement: (a: { title: string; message: string; date: string; kind: string }) => Promise<void>;
   deleteAnnouncement: (id: string) => Promise<void>;
+  /** messages to one driver */
+  driverMessages: DriverMessage[];
+  sendDriverMessage: (m: { driverId: string; title: string; message: string; kind: string }) => Promise<void>;
+  deleteDriverMessage: (id: string) => Promise<void>;
+  /** which live lists have arrived (screens show skeletons until then) */
+  loaded: { drivers: boolean; entries: boolean; applications: boolean; notices: boolean; admins: boolean };
   createApplication: (
     data: Omit<DriverApplication, 'id' | 'stage' | 'status' | 'steps' | 'createdBy' | 'createdById' | 'createdAt' | 'updatedAt'>
   ) => Promise<string>;
@@ -245,6 +251,7 @@ const friendly = (e: unknown): string => {
 // ---------- raw data from Firebase ----------
 interface AppDriverAccount {
   uid: string;
+  notifSeenAt: number;
   name: string;
   phone: string;
   autoNumber: string;
@@ -266,15 +273,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [files, setFiles] = useState<Record<string, Partial<Record<DocKey, DriverDocument>>>>({});
   const [accounts, setAccounts] = useState<AppDriverAccount[]>([]);
   const [entries, setEntries] = useState<EntryRow[]>([]);
-  const [hubs, setHubs] = useState<Hub[]>([]);
-  const [approvalRequests, setApprovalRequests] = useState<ApprovalRequest[]>([]);
+  const [hubs] = useState<Hub[]>([]);
+  const [approvalRequests] = useState<ApprovalRequest[]>([]);
   const [admins, setAdmins] = useState<AdminAccount[]>([]);
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
-  const [organizationEmail, setOrganizationEmail] = useState('');
-  const [emailChangeHistory, setEmailChangeHistory] = useState<EmailChangeRequest[]>([]);
+  const [activityLogs] = useState<ActivityLog[]>([]);
+  const [organizationEmail] = useState('');
+  const [emailChangeHistory] = useState<EmailChangeRequest[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [applications, setApplications] = useState<DriverApplication[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [driverMessages, setDriverMessages] = useState<DriverMessage[]>([]);
+  const [got, setGot] = useState<Record<string, boolean>>({});
+  const markGot = (k: string) => setGot((p) => (p[k] ? p : { ...p, [k]: true }));
 
   const showToast = (toast: Omit<ToastMessage, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -331,29 +341,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!session) return;
     const subs: Unsubscribe[] = [];
-    const listen = <T,>(q: Parameters<typeof onSnapshot>[0], map: (id: string, d: any) => T, set: (v: T[]) => void) =>
+    const listen = <T,>(key: string, q: Parameters<typeof onSnapshot>[0], map: (id: string, d: any) => T, set: (v: T[]) => void) =>
       subs.push(
         onSnapshot(
           q as any,
-          (snap: any) => set(snap.docs.map((d: any) => map(d.id, d.data()))),
-          (e) => console.error('Firebase listen failed:', e)
+          (snap: any) => {
+            set(snap.docs.map((d: any) => map(d.id, d.data())));
+            markGot(key);
+          },
+          (e) => {
+            console.error('Firebase listen failed:', e);
+            markGot(key); // stop the skeleton; the screen shows what it has
+          }
         )
       );
 
-    listen(collection(db, 'driverRecords'), (id, d) => ({ ...d, id }) as Driver, setRecords);
-    listen(collection(db, 'driverFiles'), (id, d) => ({ id, ...d }), (rows: any[]) =>
+    listen('records', collection(db, 'driverRecords'), (id, d) => ({ ...d, id }) as Driver, setRecords);
+    listen('files', collection(db, 'driverFiles'), (id, d) => ({ id, ...d }), (rows: any[]) =>
       setFiles(Object.fromEntries(rows.map((r) => [r.id, r])))
     );
     listen(
+      'accounts',
       collection(db, 'drivers'),
-      (uid, d) => ({ uid, name: d.name || '', phone: d.phone || '', autoNumber: d.autoNumber || '', createdAt: toDateString(d.createdAt) }),
+      (uid, d) => ({
+        uid,
+        name: d.name || '',
+        phone: d.phone || '',
+        autoNumber: d.autoNumber || '',
+        createdAt: toDateString(d.createdAt),
+        notifSeenAt: d.notifSeenAt?.toMillis ? d.notifSeenAt.toMillis() : 0,
+      }),
       setAccounts
     );
     // daily entries of every driver; the driver's uid is the parent document id
     subs.push(
       onSnapshot(
         collectionGroup(db, 'entries'),
-        (snap) =>
+        (snap) => {
+          markGot('entries');
           setEntries(
             snap.docs.map((d) => ({
               uid: d.ref.parent.parent?.id || '',
@@ -363,27 +388,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               photoPath: d.data().photoPath || '',
               savedAt: d.data().createdAt?.toMillis ? new Date(d.data().createdAt.toMillis()).toISOString() : '',
             }))
-          ),
-        (e) => console.error('Firebase listen failed (entries):', e)
+          );
+        },
+        (e) => {
+          console.error('Firebase listen failed (entries):', e);
+          markGot('entries');
+        }
       )
     );
-    listen(collection(db, 'hubs'), (id, d) => ({ ...d, id }) as Hub, (v) => setHubs(v.sort((a, b) => a.name.localeCompare(b.name))));
-    listen(
-      collection(db, 'approvalRequests'),
-      (id, d) => ({ ...d, requestId: id }) as ApprovalRequest,
-      (v) => setApprovalRequests(v.sort((a, b) => (b.submittedDate + b.requestId).localeCompare(a.submittedDate + a.requestId)))
-    );
-    listen(collection(db, 'admins'), (id, d) => ({ ...d, id }) as AdminAccount & { role?: string }, (v) =>
+    listen('admins', collection(db, 'admins'), (id, d) => ({ ...d, id }) as AdminAccount & { role?: string }, (v) =>
       setAdmins(v.filter((a: any) => a.role !== 'super-admin'))
     );
-    listen(query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'), limit(200)), (id, d) => ({ ...d, id }) as ActivityLog, setActivityLogs);
-    listen(collection(db, 'emailChanges'), (id, d) => ({ ...d, requestId: id }) as EmailChangeRequest, (v) =>
-      setEmailChangeHistory(v.sort((a, b) => (b.requestDate + b.requestId).localeCompare(a.requestDate + a.requestId)))
-    );
-    listen(collection(db, 'applications'), (id, d) => ({ ...d, id }) as DriverApplication, (v) =>
+    listen('applications', collection(db, 'applications'), (id, d) => ({ ...d, id }) as DriverApplication, (v) =>
       setApplications(v.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')))
     );
     listen(
+      'announcements',
       collection(db, 'announcements'),
       (id, d) => ({
         id,
@@ -391,11 +411,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         title: d.title || '',
         message: d.message || '',
         sentBy: d.sentBy || '',
+        kind: d.kind || 'general',
+        sentById: d.sentById || '',
         sentAt: d.createdAt?.toMillis ? new Date(d.createdAt.toMillis()).toISOString() : '',
       }),
       (v: Announcement[]) => setAnnouncements(v.sort((a, b) => (b.date + b.sentAt).localeCompare(a.date + a.sentAt)))
     );
-    subs.push(onSnapshot(doc(db, 'settings', 'org'), (s) => setOrganizationEmail(s.data()?.organizationEmail || ''), () => {}));
+    listen(
+      'messages',
+      query(collection(db, 'driverMessages'), orderBy('createdAt', 'desc'), limit(300)),
+      (id, d) => ({
+        id,
+        toUid: d.toUid || '',
+        toPhone: d.toPhone || '',
+        toName: d.toName || '',
+        kind: d.kind || 'general',
+        title: d.title || '',
+        message: d.message || '',
+        sentBy: d.sentBy || '',
+        sentById: d.sentById || '',
+        sentAt: d.createdAt?.toMillis ? new Date(d.createdAt.toMillis()).toISOString() : new Date().toISOString(),
+      }),
+      setDriverMessages
+    );
 
     return () => subs.forEach((u) => u());
   }, [session?.userId]);
@@ -463,6 +501,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         earningsInr: Math.round(mine.reduce((s, e) => s + e.earnings, 0)),
         lastActiveAt: lastEntry || d.lastActiveAt || d.lastUpdated || d.joinedDate,
         appRegistered: Boolean(acct),
+        appUid: acct?.uid || '',
+        notifSeenAt: acct?.notifSeenAt || 0,
       } as Driver;
     });
   }, [records, accounts, entries, files]);
@@ -794,7 +834,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setAdminPassword = async (id: string, password: string) => {
     const a = admins.find((x) => x.id === id);
     try {
-      await httpsCallable(functions, 'setAdminPassword')({ uid: id, password });
+      await callFunction('setAdminPassword', { uid: id, password });
     } catch (e) {
       const code = String((e as any)?.code || '');
       if (!navigator.onLine) throw new Error('You are offline. Check the internet connection and try again.');
@@ -812,7 +852,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const deleteAdmin = async (id: string) => {
     const a = admins.find((x) => x.id === id);
     try {
-      await httpsCallable(functions, 'deleteAdmin')({ uid: id });
+      await callFunction('deleteAdmin', { uid: id });
     } catch (e) {
       const code = String((e as any)?.code || '');
       if (!navigator.onLine) throw new Error('You are offline. Check the internet connection and try again.');
@@ -920,18 +960,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     at: nowStamp(),
   });
 
-  const sendAnnouncement: AppContextType['sendAnnouncement'] = async ({ title, message, date }) => {
-    if (session?.role !== 'super-admin') throw new Error('Only the Super Admin can send notifications.');
-    if (title.trim().length < 3) throw new Error('Enter a title.');
+  const canNotify = () => session?.role === 'super-admin' || session?.role === 'admin';
+  const NOTICE_KINDS = ['general', 'meeting', 'holiday', 'training', 'documents', 'urgent'];
+
+  const sendAnnouncement: AppContextType['sendAnnouncement'] = async ({ title, message, date, kind }) => {
+    if (!session || !canNotify()) throw new Error('Only the Admin and Super Admin can send notifications.');
+    if (title.trim().length < 3) throw new Error('Enter a title (at least 3 letters).');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Pick the date to show it.');
     await addDoc(collection(db, 'announcements'), {
       title: title.trim().slice(0, 120),
       message: message.trim().slice(0, 1000),
       date,
+      kind: NOTICE_KINDS.includes(kind) ? kind : 'general',
       sentBy: session.name,
+      sentById: session.userId,
       createdAt: serverTimestamp(),
     });
-    showToast({ type: 'success', title: 'Notification sent', message: 'Drivers will see it in the app.' });
+    showToast({ type: 'success', title: 'Notification sent', message: 'Every driver will see it in the app.' });
+  };
+
+  const sendDriverMessage: AppContextType['sendDriverMessage'] = async ({ driverId, title, message, kind }) => {
+    if (!session || !canNotify()) throw new Error('Only the Admin and Super Admin can send notifications.');
+    const d = drivers.find((x) => x.id === driverId);
+    if (!d) throw new Error('Choose the driver.');
+    if (!d.appUid) throw new Error(`${d.fullName} has not registered in the driver app yet, so she cannot get messages.`);
+    if (title.trim().length < 3) throw new Error('Enter a title (at least 3 letters).');
+    await addDoc(collection(db, 'driverMessages'), {
+      toUid: d.appUid,
+      toPhone: d.phone,
+      toName: d.fullName,
+      kind: NOTICE_KINDS.includes(kind) ? kind : 'general',
+      title: title.trim().slice(0, 120),
+      message: message.trim().slice(0, 1000),
+      sentBy: session.name,
+      sentById: session.userId,
+      createdAt: serverTimestamp(),
+    });
+    showToast({ type: 'success', title: 'Message sent', message: `${d.fullName} will see it in the app.` });
+  };
+
+  const deleteDriverMessage: AppContextType['deleteDriverMessage'] = async (id) => {
+    await deleteDoc(doc(db, 'driverMessages', id));
+    showToast({ type: 'info', title: 'Message removed', message: 'The driver will no longer see it.' });
   };
 
   const deleteAnnouncement: AppContextType['deleteAnnouncement'] = async (id) => {
@@ -1129,6 +1199,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         announcements,
         sendAnnouncement,
         deleteAnnouncement,
+        driverMessages,
+        sendDriverMessage,
+        deleteDriverMessage,
+        loaded: {
+          drivers: Boolean(got.records && got.accounts),
+          entries: Boolean(got.entries),
+          applications: Boolean(got.applications),
+          notices: Boolean(got.announcements && got.messages),
+          admins: Boolean(got.admins),
+        },
         createApplication,
         recordStep,
         allotAuto,
