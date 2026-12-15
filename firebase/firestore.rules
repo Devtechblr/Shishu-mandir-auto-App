@@ -41,6 +41,17 @@ service cloud.firestore {
     function isRegAdmin() {
       return isAdmin() && adminDoc().role == 'registration-admin';
     }
+    // Admin (daily monitoring) or Super Admin: may send notifications to drivers
+    function canNotify() {
+      return isAdmin() && adminDoc().role in ['super-admin', 'admin'];
+    }
+    function goodNotice(d) {
+      return d.title is string && d.title.size() >= 3 && d.title.size() <= 120
+        && d.message is string && d.message.size() <= 1000
+        && d.kind in ['general', 'meeting', 'holiday', 'training', 'documents', 'urgent']
+        && d.sentBy is string && d.sentById == request.auth.uid
+        && d.createdAt == request.time;
+    }
     function canRegister() {
       return isSuper() || isRegAdmin();
     }
@@ -70,11 +81,32 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Messages from the trust to every driver (bell). Added by the trust in the Firebase console:
-    // fields  date (string "YYYY-MM-DD"), title (string), message (string)
+    // Notices to every driver (bell in the driver app), sent from the admin panel
+    // fields  date ("YYYY-MM-DD", shown from that day), title, message, kind, sentBy, sentById, createdAt
     match /announcements/{id} {
       allow read: if signedIn();
-      allow write: if isSuper();
+      allow create: if canNotify()
+        && request.resource.data.keys().hasOnly(['date', 'title', 'message', 'kind', 'sentBy', 'sentById', 'createdAt'])
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && goodNotice(request.resource.data);
+      // the Super Admin may remove any; an Admin only her own
+      allow delete: if isSuper() || (canNotify() && resource.data.get('sentById', '') == request.auth.uid);
+      allow update: if false;
+    }
+
+    // A message to one driver; only that driver (and the admins) can read it
+    match /driverMessages/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.toUid == request.auth.uid);
+      allow create: if canNotify()
+        && request.resource.data.keys().hasOnly(['toUid', 'toPhone', 'toName', 'kind', 'title', 'message', 'sentBy', 'sentById', 'createdAt'])
+        && request.resource.data.toUid is string
+        && exists(/databases/$(database)/documents/drivers/$(request.resource.data.toUid))
+        && request.resource.data.toPhone is string
+        && request.resource.data.toName is string
+        && goodNotice(request.resource.data);
+      allow delete: if isSuper() || (canNotify() && resource.data.sentById == request.auth.uid);
+      allow update: if false;
     }
 
     // Which numbers already have an account (so the app can say "please login")

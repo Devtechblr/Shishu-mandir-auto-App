@@ -7,6 +7,12 @@
   <title>Shishu Mandir Autos</title>
   <link rel="icon" type="image/png" href="images/logo.png" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js" crossorigin />
+  <link rel="modulepreload" href="firebase-backend.js" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true"><symbol id="evAutoArt" viewBox="0 0 320 200">
@@ -71,6 +77,11 @@
 </symbol></svg>
 
   <main class="app">
+    <!-- shown for a moment while the app checks who is signed in -->
+    <div id="bootScreen" class="boot" role="status" aria-label="Loading">
+      <img src="images/logo.png" alt="" width="72" height="72" />
+      <span class="spin"></span>
+    </div>
     <!-- ================= LOGIN / REGISTER ================= -->
     <div id="authScreen" class="screen">
       <header class="hero">
@@ -235,7 +246,9 @@
                 <svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
                 Tap to take photo
               </span>
+              <span class="photo-busy" id="photoBusy" hidden><span class="spin"></span>Preparing photo…</span>
             </label>
+            <p class="photo-size" id="photoSize" hidden></p>
 
             <p class="msg" aria-live="polite"></p>
             <button type="submit" class="btn" id="entrySubmit">Submit Entry</button>

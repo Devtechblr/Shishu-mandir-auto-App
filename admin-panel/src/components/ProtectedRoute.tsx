@@ -1,8 +1,7 @@
 import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
-import { AccessDeniedPage } from '../pages/shared/AccessDeniedPage';
 
 interface ProtectedRouteProps {
   allowedRole: UserRole;
@@ -14,12 +13,14 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
 }) => {
   const { session, authReady } = useApp();
-  const location = useLocation();
 
   // wait until Firebase has checked who is signed in
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading…</div>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-sm text-slate-500" role="status">
+        <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-100 border-t-[#0D642F]" />
+        Signing you in…
+      </div>
     );
   }
 
@@ -28,13 +29,6 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }
 
   if (session.role !== allowedRole) {
-    if (
-      session.role === 'admin' &&
-      location.pathname.includes('/super-admin/settings/email-management')
-    ) {
-      return <AccessDeniedPage />;
-    }
-
     // Prevent Admin from accessing Super Admin routes and vice versa
     return (
       <Navigate

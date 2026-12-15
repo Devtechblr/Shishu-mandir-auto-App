@@ -15,7 +15,6 @@ import {
   UserX,
   UserPlus,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import { useApp } from '../../context/AppContext';
 import { exportDriversToExcel } from '../../utils/excelExport';
 
@@ -159,7 +158,9 @@ export const ReportsPage: React.FC = () => {
     return !t || r.name.toLowerCase().includes(t) || r.phone.includes(t) || r.auto.toLowerCase().includes(t);
   });
 
-  const download = () => {
+  const download = async () => {
+    // the Excel library downloads only when it is needed
+    const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
     const summary = [
       ['Shishu Mandir – Women Auto Driver Report'],

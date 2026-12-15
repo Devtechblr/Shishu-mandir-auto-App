@@ -5,8 +5,6 @@
 import { initializeApp, getApp, getApps, deleteApp, type FirebaseOptions } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
-import { getFunctions } from 'firebase/functions';
 
 const env = import.meta.env;
 export const firebaseConfig: FirebaseOptions = {
@@ -21,9 +19,14 @@ export const firebaseConfig: FirebaseOptions = {
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app);
-// server functions (functions/ in the driver app repo), same region as Firestore
-export const functions = getFunctions(app, 'asia-south1');
+
+// Server functions (functions/ in the driver app repo), same region as Firestore.
+// Loaded only when used, so the panel opens faster.
+export async function callFunction<T = unknown>(name: string, data: unknown): Promise<T> {
+  const { getFunctions, httpsCallable } = await import('firebase/functions');
+  const res = await httpsCallable(getFunctions(app, 'asia-south1'), name)(data);
+  return res.data as T;
+}
 
 // A second, temporary Firebase app, used to create another person's login
 // without signing the Super Admin out.
@@ -48,7 +51,8 @@ export const isPhone = (p: string) => /^[6-9]\d{9}$/.test(p);
 const photoUrls = new Map<string, Promise<string>>();
 export function meterPhotoUrl(path: string): Promise<string> {
   if (!photoUrls.has(path)) {
-    const p = import('firebase/storage').then(({ ref, getDownloadURL }) => getDownloadURL(ref(storage, path)));
+    // Storage code loads with the first photo
+    const p = import('firebase/storage').then(({ getStorage, ref, getDownloadURL }) => getDownloadURL(ref(getStorage(app), path)));
     p.catch(() => photoUrls.delete(path));
     photoUrls.set(path, p);
   }

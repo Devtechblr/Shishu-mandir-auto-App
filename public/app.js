@@ -61,6 +61,8 @@ function askConfirm(title, text, yesLabel = "Yes", danger = false) {
 }
 
 function showScreen(id) {
+  const boot = $("#bootScreen");
+  if (boot) boot.hidden = true;
   $$(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
   window.scrollTo(0, 0);
 }
@@ -200,7 +202,9 @@ async function enterApp() {
 
 // ---------- notifications (bell at the top) ----------
 const NOTIF_EVERY_MS = 60 * 1000;
-const notifIcons = { reminder: "⏰", entry: "✅", account: "👤", trust: "📢" };
+const notifIcons = { reminder: "⏰", entry: "✅", account: "👤", trust: "📢", message: "💬" };
+// notices and messages from the office carry a type chosen by the admin
+const kindIcons = { meeting: "📅", holiday: "🌴", training: "🎓", documents: "📄", urgent: "⚠️" };
 let notifTimer = null;
 let notifItems = [];
 let notifKnown = null; // ids already shown, so only new ones pop up
@@ -223,6 +227,10 @@ function setBadge(n) {
 
 function renderNotifications() {
   const el = $("#notifList");
+  if (notifKnown === null && !notifItems.length) {
+    el.innerHTML = skeletonRows(3);
+    return;
+  }
   if (!notifItems.length) {
     el.innerHTML = `<div class="empty"><svg viewBox="0 0 320 200"><use href="#evAutoArt" /></svg><p>No notifications yet</p></div>`;
     return;
@@ -230,9 +238,10 @@ function renderNotifications() {
   el.innerHTML = notifItems
     .map(
       (n) => `
-      <div class="notif ${n.unread ? "unread" : ""} ${esc(n.type)}">
-        <span class="notif-icon">${notifIcons[n.type] || "🔔"}</span>
+      <div class="notif ${n.unread ? "unread" : ""} ${esc(n.type)} ${n.kind === "urgent" ? "urgent" : ""}">
+        <span class="notif-icon">${kindIcons[n.kind] || notifIcons[n.type] || "🔔"}</span>
         <div class="notif-main">
+          ${n.type === "message" ? `<p class="notif-tag">Message for you</p>` : ""}
           <p class="notif-title">${esc(n.title)}</p>
           ${n.body ? `<p class="notif-body">${esc(n.body)}</p>` : ""}
           <p class="notif-time">${esc(timeAgo(n.createdAt))}</p>
@@ -335,41 +344,106 @@ function resetEntryForm() {
 
 function clearPhoto() {
   photoData = null;
-  $("#photoPreview").hidden = true;
-  $("#photoPreview").removeAttribute("src");
+  const p = $("#photoPreview");
+  if (p.src.startsWith("blob:")) URL.revokeObjectURL(p.src);
+  p.hidden = true;
+  p.removeAttribute("src");
   $("#photoEmpty").hidden = false;
+  $("#photoBusy").hidden = true;
+  $("#photoSize").hidden = true;
+  entryForm.photo.value = "";
 }
 
-// Shrink the photo before upload so it is quick on mobile data
-function compressImage(file, maxSide = 1280) {
+// Shrink the km-meter photo to about 5 KB before upload: quick on slow mobile data and cheap to store.
+// Black-and-white with a little extra contrast keeps the meter digits readable at this small size.
+const PHOTO_TARGET = 5 * 1024;
+const canvasBlob = (c, q) => new Promise((res) => c.toBlob(res, "image/jpeg", q));
+
+function loadImage(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL("image/jpeg", 0.8));
-    };
-    img.onerror = () => reject(new Error("Could not read this photo. Please try again."));
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not read this photo. Please take it again."));
     img.src = URL.createObjectURL(file);
   });
 }
 
+async function compressImage(file) {
+  // decode once (createImageBitmap is fast and light on memory; older phones use <img>)
+  let src, w, h, done = () => {};
+  try {
+    src = await createImageBitmap(file);
+    done = () => src.close?.();
+  } catch {
+    src = await loadImage(file);
+    done = () => URL.revokeObjectURL(src.src);
+  }
+  try {
+    w = src.width || src.naturalWidth;
+    h = src.height || src.naturalHeight;
+    if (!w || !h) throw new Error("Could not read this photo. Please take it again.");
+    // one black-and-white copy, at most 560 px on the long side; smaller tries are made from it
+    const big = Math.max(w, h);
+    const base = document.createElement("canvas");
+    const s0 = Math.min(1, 560 / big);
+    base.width = Math.max(1, Math.round(w * s0));
+    base.height = Math.max(1, Math.round(h * s0));
+    const g = base.getContext("2d");
+    g.filter = "grayscale(1) contrast(1.15)"; // ignored by old browsers: then it simply stays in colour
+    g.imageSmoothingQuality = "high";
+    g.drawImage(src, 0, 0, base.width, base.height);
+
+    // aim straight at about 5 KB: lower the quality first, then the size (never below 300 px)
+    let canvas = base, q = 0.35, best = null;
+    for (let i = 0; i < 6; i++) {
+      const blob = await canvasBlob(canvas, q);
+      if (!blob) break;
+      if (!best || blob.size < best.size) best = blob;
+      if (blob.size <= PHOTO_TARGET) return blob;
+      if (q > 0.15) {
+        q = 0.15;
+        continue;
+      }
+      const long = Math.max(canvas.width, canvas.height);
+      if (long <= 300) break;
+      const next = Math.max(300, Math.round(long * Math.sqrt(PHOTO_TARGET / blob.size) * 0.95));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round((canvas.width * next) / long));
+      c.height = Math.max(1, Math.round((canvas.height * next) / long));
+      c.getContext("2d").drawImage(base, 0, 0, c.width, c.height);
+      canvas = c;
+    }
+    if (!best) throw new Error("Could not read this photo. Please take it again.");
+    return best; // the smallest we could make while keeping it readable
+  } finally {
+    done();
+  }
+}
+
+const kb = (n) => (n / 1024).toFixed(1).replace(/\.0$/, "") + " KB";
+
 entryForm.photo.addEventListener("change", async () => {
   const file = entryForm.photo.files[0];
   if (!file) return;
+  if (file.type && !file.type.startsWith("image/")) {
+    entryForm.photo.value = "";
+    return setMsg(entryForm, "Please take a photo of the km meter.");
+  }
+  $("#photoEmpty").hidden = true;
+  $("#photoBusy").hidden = false;
   try {
     photoData = await compressImage(file);
-    $("#photoPreview").src = photoData;
+    if ($("#photoPreview").src.startsWith("blob:")) URL.revokeObjectURL($("#photoPreview").src);
+    $("#photoPreview").src = URL.createObjectURL(photoData);
     $("#photoPreview").hidden = false;
-    $("#photoEmpty").hidden = true;
+    $("#photoSize").textContent = "Photo ready · " + kb(photoData.size);
+    $("#photoSize").hidden = false;
     setMsg(entryForm, "");
   } catch (err) {
     clearPhoto();
     setMsg(entryForm, err.message);
+  } finally {
+    $("#photoBusy").hidden = true;
   }
 });
 
@@ -415,8 +489,7 @@ entryForm.addEventListener("submit", async (e) => {
   const btn = $("#entrySubmit");
   busy(btn, true, "Submitting...");
   try {
-    const photo = await (await fetch(photoData)).blob();
-    await fb.addEntry({ date: f.date.value, km: Math.round(Number(km) * 10) / 10, earnings: Math.round(Number(earnings) * 100) / 100, photo });
+    await fb.addEntry({ date: f.date.value, km: Math.round(Number(km) * 10) / 10, earnings: Math.round(Number(earnings) * 100) / 100, photo: photoData });
     toast("Entry submitted ✓");
     monthCache = {};
     resetEntryForm();
@@ -436,7 +509,8 @@ homeMonth.max = thisMonth();
 homeMonth.addEventListener("change", () => refreshHome());
 
 async function getMonth(month) {
-  if (!monthCache[month]) monthCache[month] = (await fb.listEntries(month)).entries;
+  if (!monthCache[month])
+    monthCache[month] = me?.entries ? me.entries.filter((e) => e.date.startsWith(month)) : (await fb.listEntries(month)).entries;
   return monthCache[month];
 }
 
@@ -446,14 +520,23 @@ const sum = (list) => ({
   earnings: list.reduce((s, e) => s + e.earnings, 0),
 });
 
+// grey placeholders while data loads
+const skeletonRows = (n = 3) =>
+  Array.from({ length: n }, () => '<div class="row sk-row"><span class="sk sk-thumb"></span><div class="row-main"><span class="sk sk-line"></span><span class="sk sk-line short"></span></div><span class="sk sk-amt"></span></div>').join("");
+
 async function refreshHome() {
   const month = homeMonth.value || thisMonth();
+  if (!monthCache[month]) {
+    $$("#mEarn, #mKm, #mDays").forEach((el) => el.classList.add("sk-text"));
+    $("#recentList").innerHTML = skeletonRows(3);
+  }
   try {
     const [list] = await Promise.all([getMonth(month), getMonth(thisMonth()), getMonth(entryForm.date.value.slice(0, 7) || thisMonth())]);
     const t = sum(list);
     $("#mEarn").textContent = money(t.earnings);
     $("#mKm").textContent = num(t.km);
     $("#mDays").textContent = t.days;
+    $$("#mEarn, #mKm, #mDays").forEach((el) => el.classList.toggle("sk-text", false));
     $("#allEarn").textContent = money(me.totals.earnings);
     $("#allKm").textContent = num(me.totals.km);
     $("#allDays").textContent = me.totals.days;
@@ -515,8 +598,17 @@ $("#historyAll").addEventListener("click", () => {
 
 async function loadHistory() {
   const month = historyMonth.value;
+  if (!me?.entries) {
+    $("#historySummary").innerHTML = '<span class="sk sk-line"></span><span class="sk sk-line short"></span>';
+    $("#historyList").innerHTML = skeletonRows(4);
+  }
   try {
-    const r = await fb.listEntries(month || null);
+    const r = me?.entries
+      ? (() => {
+          const entries = month ? me.entries.filter((e) => e.date.startsWith(month)) : me.entries;
+          return { entries, totals: sum(entries) };
+        })()
+      : await fb.listEntries(month || null);
     const label = month ? prettyMonth(month) : "All time";
     $("#historySummary").innerHTML = `
       <p class="sum-title">${esc(label)}</p>
