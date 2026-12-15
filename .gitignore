@@ -34,5 +34,3 @@ firebase/service-account.json
 firebase/node_modules/
 .firebase/
 
-# ---- Firebase web config (copy from public/firebase-config.example.js) ----
-public/firebase-config.js
