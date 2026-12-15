@@ -43,3 +43,33 @@ exports.setAdminPassword = onCall({ region: 'asia-south1' }, async (request) => 
 
   return { ok: true };
 });
+
+// The Super Admin deletes an Admin or Registration Admin: their sign-in and their record.
+exports.deleteAdmin = onCall({ region: 'asia-south1' }, async (request) => {
+  const caller = request.auth?.uid;
+  if (!caller) throw new HttpsError('unauthenticated', 'Please sign in again.');
+
+  const db = getFirestore();
+  const me = (await db.doc(`admins/${caller}`).get()).data();
+  if (!me || me.status !== 'Active' || me.role !== 'super-admin') {
+    throw new HttpsError('permission-denied', 'Only the Super Admin can delete an admin account.');
+  }
+
+  const { uid } = request.data || {};
+  if (typeof uid !== 'string' || !uid || uid.includes('/')) {
+    throw new HttpsError('invalid-argument', 'Which admin? The account was not given.');
+  }
+  if (uid === caller) throw new HttpsError('failed-precondition', 'You cannot delete your own account.');
+
+  const ref = db.doc(`admins/${uid}`);
+  const target = (await ref.get()).data();
+  if (target && target.role === 'super-admin') {
+    throw new HttpsError('permission-denied', 'A Super Admin account cannot be deleted here.');
+  }
+
+  await getAuth().deleteUser(uid).catch((e) => {
+    if (e.code !== 'auth/user-not-found') throw e;
+  });
+  await ref.delete();
+  return { ok: true };
+});

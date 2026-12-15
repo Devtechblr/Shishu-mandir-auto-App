@@ -164,7 +164,8 @@ service cloud.firestore {
         // every admin may change their own name and phone from the Profile page
         || (signedIn() && request.auth.uid == uid && onlyChanges(['lastActive', 'name', 'phone'])
           && request.resource.data.name is string && request.resource.data.name.size() > 1);
-      allow delete: if false;
+      // the Super Admin removes an Admin or Registration Admin (never a Super Admin)
+      allow delete: if isSuper() && resource.data.role in ['admin', 'registration-admin'];
     }
 
     // settings/owner: who the first Super Admin is (written once)   settings/org: organization e-mail
